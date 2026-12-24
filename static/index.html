@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PayCheck: check your pay</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header><strong>PayCheck</strong><span>For workers in Singapore</span></header>
+<main>
+
+<form id="enter" novalidate>
+  <h1 tabindex="-1">Check your pay for one month</h1>
+  <p class="lead">You don't need a payslip. We don't save what you enter.</p>
+  <p id="form-error" class="error" role="alert"></p>
+
+  <fieldset>
+    <legend>Your job</legend>
+    <div class="field"><span class="label" id="l-pay">How is your basic pay set?</span>
+      <div class="choices" role="radiogroup" aria-labelledby="l-pay">
+        <label><input type="radio" name="pay_type" value="monthly" checked> Per month</label>
+        <label><input type="radio" name="pay_type" value="daily"> Per day</label>
+      </div></div>
+    <div class="field"><span class="label" id="l-work">Is your work mostly manual?</span>
+      <div class="choices" role="radiogroup" aria-labelledby="l-work">
+        <label><input type="radio" name="manual_work" value="yes" checked> Yes</label>
+        <label><input type="radio" name="manual_work" value="no"> No</label>
+      </div><p class="hint">For example building, cleaning, driving or shipyard work.</p></div>
+    <label class="check"><input type="checkbox" name="migrant_worker" checked> I am a migrant worker on a work pass</label>
+    <label class="check"><input type="checkbox" name="final_salary"> This is my last salary from this employer</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Your pay</legend>
+    <div class="field"><label for="basic_rate" id="basic-label">Basic pay per month</label>
+      <div class="money"><input id="basic_rate" name="basic_rate" inputmode="decimal" autocomplete="off"></div>
+      <p class="hint">Without overtime or allowances. It is in your work contract.</p></div>
+    <div class="field" data-show="daily"><label for="days_worked">Days worked this month</label>
+      <input id="days_worked" name="days_worked" inputmode="decimal" autocomplete="off">
+      <p class="hint">Leave out rest days and public holidays.</p></div>
+    <div class="field"><label for="allowances">Allowances and other pay (if any)</label>
+      <div class="money"><input id="allowances" name="allowances" inputmode="decimal" autocomplete="off"></div>
+      <p class="hint">Include any rest-day or holiday pay you were given.</p></div>
+    <div class="field"><label for="amount_received">Total money you received</label>
+      <div class="money"><input id="amount_received" name="amount_received" inputmode="decimal" autocomplete="off"></div>
+      <p class="hint">Bank transfer and cash together, for this month's work.</p></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Your overtime</legend>
+    <div class="choices" role="radiogroup" aria-label="How to enter overtime">
+      <label><input type="radio" name="overtime_mode" value="total" checked> I know my total hours</label>
+      <label><input type="radio" name="overtime_mode" value="timecard"> Count from my work times</label>
+    </div>
+    <div class="field" data-show="total"><label for="overtime_hours">Overtime hours this month</label>
+      <input id="overtime_hours" name="overtime_hours" inputmode="decimal" autocomplete="off">
+      <p class="hint">Enter 0 if you did no overtime.</p></div>
+    <div class="field" data-show="daily timecard"><label for="hours_per_day">Normal work hours per day</label>
+      <input id="hours_per_day" name="hours_per_day" inputmode="decimal" value="8" autocomplete="off">
+      <p class="hint">Without breaks. It is in your work contract.</p></div>
+    <div data-show="timecard">
+      <div id="fill" class="fill">
+        <p class="label">Start with your usual times, then change the days that were different.</p>
+        <div class="grid">
+          <label>Month <input type="month" id="fill-month"></label>
+          <label>Start <input type="time" id="fill-start" value="08:00"></label>
+          <label>End <input type="time" id="fill-end" value="17:00"></label>
+          <label>Break (minutes) <input id="fill-break" inputmode="numeric" value="60"></label>
+        </div>
+        <button type="button" id="fill-go" class="second">Fill Monday to Saturday</button>
+      </div>
+      <p class="error" id="shifts-error" role="alert"></p>
+      <ol id="shifts" class="rows"></ol>
+      <button type="button" id="add-shift" class="second">Add a day</button>
+      <button type="button" id="clear-shifts" class="plain">Clear all days</button>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Money taken from your pay</legend>
+    <p class="hint">Add each deduction you know about. Skip this if there were none.</p>
+    <p class="error" id="deductions-error" role="alert"></p>
+    <ol id="deductions" class="rows"></ol>
+    <button type="button" id="add-deduction" class="second">Add a deduction</button>
+  </fieldset>
+
+  <button class="main">Continue</button>
+</form>
+
+<section id="confirm" hidden>
+  <h1 tabindex="-1">Is this correct?</h1>
+  <p class="lead">One wrong number changes the answer. Compare these with your own records.</p>
+  <dl id="summary"></dl>
+  <button type="button" id="yes" class="main">Yes, show my result</button>
+  <button type="button" class="second wide edit">Change something</button>
+</section>
+
+<section id="result" hidden>
+  <h1 tabindex="-1" id="headline"></h1>
+  <p class="lead" id="meaning"></p>
+  <div id="slip"></div>
+  <div id="findings"></div>
+  <div class="note"><h2>Not included</h2>
+    <p>Extra pay for working on rest days or public holidays is not in this estimate. If you worked those days, you may be owed more.</p>
+    <p>For monthly pay, we assume you worked the whole month. If you started or left partway through, this estimate is too high.</p></div>
+  <h2>What you can do</h2>
+  <ul id="next"></ul>
+  <p class="hint">This is an estimate, not legal advice.</p>
+  <button type="button" class="second wide edit">Change my numbers</button>
+</section>
+
+</main>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>
