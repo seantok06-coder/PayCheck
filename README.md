@@ -21,9 +21,10 @@ Then open http://localhost:5000. Run the tests with `python -m unittest` from th
 - `paycheck/engine.py` - expected pay, deduction checks, comparison with pay received
 
 ## Limits
-Results are estimates, not legal advice. Not covered: pay for working on rest days or public
-holidays, piece-rated pay, part-month salary, and rotating shifts averaged over several weeks.
+Results are estimates, not legal advice. Not covered: pay for working on rest days, public
+holidays that fall on a non-working day, domestic workers, piece-rated pay, part-month salary, and rotating shifts averaged over several weeks.
 
 Assumptions where the official pages are silent: percentage caps use total pay before
 deductions; a daily-rated worker's basic pay for the month is compared with the monthly salary
-limit; amounts are rounded only at the end; differences up to $1 count as a match.
+limit; working any part of a public holiday earns the full extra day; a daily-rated worker's
+holiday is paid at the basic rate, because their gross rate is not asked for; amounts are rounded only at the end; differences up to $1 count as a match.

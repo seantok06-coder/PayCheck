@@ -9,6 +9,8 @@ const ERRORS = {
   bad_times: "Check the start, end and break times for this day.",
   overlaps: "These times overlap with another entry.",
   over_a_month: "Enter work times for one month only.",
+  whole_number: "Use a whole number, like 1 or 2.",
+  fewer_than_worked: "This is less than the number of public holidays you worked.",
   too_many: "There are too many entries.",
   invalid: "Something here is not right. Please check it.",
 };
@@ -25,6 +27,13 @@ const DEDUCTIONS = {
   cooperative: "Co-operative society",
   other: "Something else",
 };
+const DAY_KINDS = { normal: "Normal work day", holiday: "Public holiday", rest: "Rest day" };
+// From https://www.mom.gov.sg/employment-practices/public-holidays, for people whose rest day is
+// Sunday: a holiday on a Sunday moves to the Monday. Add 2028 when it is published.
+const HOLIDAYS = new Set(["2026-01-01", "2026-02-17", "2026-02-18", "2026-03-21", "2026-04-03", "2026-05-01",
+  "2026-05-27", "2026-06-01", "2026-08-10", "2026-11-09", "2026-12-25",
+  "2027-01-01", "2027-02-06", "2027-02-08", "2027-03-10", "2027-03-26", "2027-05-01",
+  "2027-05-17", "2027-05-20", "2027-08-09", "2027-10-28", "2027-12-25"]);
 const ASK_CONSENT = ["other", "cooperative"];
 const CONSENT = { yes: true, no: false };
 
@@ -54,6 +63,7 @@ function updateVisibility() {
   const hasDays = $("shifts").children.length > 0;
   $("fill").hidden = hasDays;
   $("clear-shifts").hidden = !hasDays;
+  $("holiday-hint").hidden = !hasDays;
 }
 
 function removeButton(row, name) {
@@ -61,7 +71,7 @@ function removeButton(row, name) {
     onclick: () => { row.remove(); updateVisibility(); } }, "Remove");
 }
 
-function addShift({ day = "", start = "", end = "", break_minutes = 0, rest_day_or_holiday = false } = {}) {
+function addShift({ day = "", start = "", end = "", break_minutes = 0, kind = "normal" } = {}) {
   const row = h("li", { className: "shift" });
   const weekday = h("strong");
   const date = h("input", { type: "date", name: "day", value: day });
@@ -69,6 +79,9 @@ function addShift({ day = "", start = "", end = "", break_minutes = 0, rest_day_
     weekday.textContent = date.value
       ? new Date(date.value + "T00:00").toLocaleDateString("en-SG", { weekday: "long" }) : "New day";
   };
+  const kinds = h("select", { name: "kind" },
+    ...Object.entries(DAY_KINDS).map(([value, text]) => h("option", { value }, text)));
+  kinds.value = kind;
   date.addEventListener("change", showWeekday);
   showWeekday();
   row.append(
@@ -78,8 +91,7 @@ function addShift({ day = "", start = "", end = "", break_minutes = 0, rest_day_
       h("label", {}, "Start ", h("input", { type: "time", name: "start", value: start })),
       h("label", {}, "End ", h("input", { type: "time", name: "end", value: end })),
       h("label", {}, "Break (minutes) ", h("input", { name: "break", inputMode: "numeric", value: String(break_minutes) }))),
-    h("label", { className: "check" },
-      h("input", { type: "checkbox", name: "special", checked: rest_day_or_holiday }), " Rest day or public holiday"),
+    h("label", {}, "Type of day ", kinds),
     h("p", { className: "error" }));
   $("shifts").append(row);
   return row;
@@ -114,7 +126,9 @@ function fillMonth() {
   const days = new Date(year, number, 0).getDate();
   for (let d = 1; d <= days; d++) {
     if (new Date(year, number - 1, d).getDay() === 0) continue;
-    addShift({ day: `${month}-${String(d).padStart(2, "0")}`, start: $("fill-start").value,
+    const day = `${month}-${String(d).padStart(2, "0")}`;
+    if (HOLIDAYS.has(day)) addShift({ day, kind: "holiday" });
+    else addShift({ day, start: $("fill-start").value,
       end: $("fill-end").value, break_minutes: $("fill-break").value });
   }
   updateVisibility();
@@ -134,9 +148,12 @@ function readForm() {
     overtime_mode: choice("overtime_mode"),
     overtime_hours: $("overtime_hours").value,
     hours_per_day: $("hours_per_day").value,
+    public_holidays: $("public_holidays").value,
+    holidays_worked: $("holidays_worked").value,
+    work_days_per_week: $("work_days_per_week").value,
     shifts: [...$("shifts").children].map((row) => ({
       day: field(row, "day").value, start: field(row, "start").value, end: field(row, "end").value,
-      break_minutes: field(row, "break").value, rest_day_or_holiday: field(row, "special").checked })),
+      break_minutes: field(row, "break").value, kind: field(row, "kind").value })),
     deductions: [...$("deductions").children].map((row) => ({
       type: field(row, "type").value, amount: field(row, "amount").value,
       written_consent: CONSENT[field(row, "consent").value] ?? null })),
@@ -195,6 +212,9 @@ function showConfirm(entered, checked) {
     rows.push(["Days with work times", String(entered.shifts.filter((s) => s.start).length)]);
   }
   rows.push(["Overtime hours", String(Number(checked.overtime_hours))]);
+  if (daily) rows.push(["Public holidays this month", entered.public_holidays || "0"]);
+  rows.push(["Public holidays you worked", checked.holidays_worked]);
+  if (!daily && Number(checked.holidays_worked) > 0) rows.push(["Normal work days per week", entered.work_days_per_week]);
   if (entered.allowances) rows.push(["Allowances and other pay", typedMoney(entered.allowances)]);
   for (const d of entered.deductions) rows.push([`Taken: ${DEDUCTIONS[d.type]}`, typedMoney(d.amount)]);
   if (entered.final_salary) rows.push(["Last salary from this employer", "Yes"]);
@@ -204,7 +224,7 @@ function showConfirm(entered, checked) {
   show("confirm");
 }
 
-function showResult(entered, { result: r, overtime_hours }) {
+function showResult(entered, { result: r, overtime_hours, holidays_worked }) {
   const gap = money(Math.abs(Number(r.difference)));
   const short = r.status === "possible_shortfall";
   $("result").dataset.status = r.status;
@@ -229,6 +249,14 @@ function showResult(entered, { result: r, overtime_hours }) {
     rows.push(line("Overtime", money(r.overtime_pay), `${hourly}. Then × 1.5 × ${hours} hours`));
   } else if (hours > 0) {
     rows.push(line("Overtime", money(0), "Not counted. See below."));
+  }
+  if (Number(r.holiday_pay) > 0) {
+    const worked = Number(holidays_worked);
+    const days = (n) => `${n} ${n === 1 ? "day" : "days"}`;
+    const extra = `${days(worked)} extra for working`;
+    rows.push(line("Public holiday pay", money(r.holiday_pay), daily
+      ? `${money(r.holiday_day_rate)} × (${days(Number(entered.public_holidays))} of holiday${worked ? ` + ${extra}` : ""})`
+      : `12 × ${typedMoney(entered.basic_rate)} ÷ (52 × ${entered.work_days_per_week}) = ${money(r.holiday_day_rate)} a day. Then × ${extra}`));
   }
   if (entered.allowances) rows.push(line("Allowances and other pay", typedMoney(entered.allowances)));
   if (Number(r.accepted_deductions) > 0) {

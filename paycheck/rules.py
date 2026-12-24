@@ -5,6 +5,8 @@ Change a number here only after checking its source page again.
 from decimal import Decimal
 
 HOURS_PAGE = "https://www.mom.gov.sg/employment-practices/hours-of-work-overtime-and-rest-days"
+HOLIDAYS_PAGE = "https://www.mom.gov.sg/employment-practices/public-holidays-entitlement-and-pay"
+DAILY_RATE_PAGE = "https://www.mom.gov.sg/employment-practices/salary/monthly-and-daily-salary"
 DEDUCTIONS_PAGE = "https://www.mom.gov.sg/employment-practices/salary/salary-deductions"
 
 # Overtime (HOURS_PAGE)

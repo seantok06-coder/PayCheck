@@ -6,9 +6,9 @@ BASE = {"pay_type": "monthly", "basic_rate": "800", "overtime_mode": "total",
         "overtime_hours": "60", "amount_received": "1,051.75"}
 
 
-def row(day, start="08:00", end="17:00", brk=60, special=False):
+def row(day, start="08:00", end="17:00", brk=60, kind="normal"):
     return {"day": f"2026-12-{day:02}", "start": start, "end": end, "break_minutes": brk,
-            "rest_day_or_holiday": special}
+            "kind": kind}
 
 
 class Api(unittest.TestCase):
@@ -37,6 +37,23 @@ class Api(unittest.TestCase):
         r = self.post(pay_type="daily", basic_rate="40", days_worked="26", hours_per_day="8",
                       overtime_hours="10", amount_received="1115")
         self.assertEqual(r["result"]["status"], "matches")
+
+    def test_holiday_typed_and_from_timecard(self):
+        typed = self.post(holidays_worked="1", work_days_per_week="6")
+        shifts = [row(24), row(25, kind="holiday")]
+        counted = self.post(overtime_mode="timecard", hours_per_day="8", work_days_per_week="6", shifts=shifts)
+        for r in (typed, counted):
+            self.assertEqual((r["holidays_worked"], r["result"]["holiday_pay"]), ("1", "30.77"))
+        # A holiday left empty was not worked.
+        off = self.post(overtime_mode="timecard", hours_per_day="8", work_days_per_week="6",
+                        shifts=[row(24), row(25, "", "", kind="holiday")])
+        self.assertEqual(off["holidays_worked"], "0")
+
+    def test_holiday_errors(self):
+        self.assertEqual(self.errors(holidays_worked="1.5", work_days_per_week="6"), {"holidays_worked": "whole_number"})
+        self.assertEqual(self.errors(holidays_worked="1", work_days_per_week="7"), {"work_days_per_week": "out_of_range"})
+        self.assertEqual(self.errors(pay_type="daily", days_worked="24", hours_per_day="8", holidays_worked="1"),
+                         {"public_holidays": "fewer_than_worked"})
 
     def test_deduction_reaches_engine(self):
         r = self.post(deductions=[{"type": "work_pass_costs", "amount": "50"}])

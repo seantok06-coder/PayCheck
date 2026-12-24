@@ -6,11 +6,12 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 
 from .engine import Deduction, DeductionType, PayRecord, PayType
-from .timecard import Shift, overtime_hours
+from .timecard import DayKind, Shift, holidays_worked, overtime_hours
 
 MAX_SHIFTS = 62
 MAX_DEDUCTIONS = 20
 MAX_MONEY = Decimal(1_000_000)
+MAX_HOLIDAYS = Decimal(5)  # in one month
 
 
 class FormError(Exception):
@@ -51,6 +52,13 @@ def _number(value, field: str, errors: dict, *, low=Decimal(0), high=MAX_MONEY,
     return Decimal(0)
 
 
+def _holidays(value, field: str, errors: dict) -> Decimal:
+    number = _number(value, field, errors, high=MAX_HOLIDAYS, optional=True)
+    if number % 1:
+        errors[field] = "whole_number"
+    return number
+
+
 def _shifts(rows: list[dict], errors: dict) -> list[Shift]:
     shifts: list[tuple[int, Shift]] = []
     for i, row in enumerate(rows):
@@ -64,7 +72,7 @@ def _shifts(rows: list[dict], errors: dict) -> list[Shift]:
         try:
             shift = Shift(date.fromisoformat(row["day"]), time.fromisoformat(start),
                           time.fromisoformat(end), int(row.get("break_minutes") or 0),
-                          row.get("rest_day_or_holiday") is True)
+                          DayKind(row.get("kind") or "normal"))
             shift.hours  # raises if the times make no sense
         except (ValueError, TypeError):
             errors[field] = "bad_times"
@@ -99,8 +107,10 @@ def read_form(data) -> PayRecord:
     received = _number(data.get("amount_received"), "amount_received", errors)
     allowances = _number(data.get("allowances"), "allowances", errors, optional=True)
     days = hours_per_day = None
+    public_holidays = Decimal(0)
     if daily:
         days = _number(data.get("days_worked"), "days_worked", errors, high=Decimal(31), above_zero=True)
+        public_holidays = _holidays(data.get("public_holidays"), "public_holidays", errors)
     if daily or timecard:
         hours_per_day = _number(data.get("hours_per_day"), "hours_per_day", errors,
                                 high=Decimal(12), above_zero=True)
@@ -108,8 +118,16 @@ def read_form(data) -> PayRecord:
     if timecard:
         shifts = _shifts(_rows(data, "shifts", MAX_SHIFTS, errors), errors)
         overtime = Decimal(0) if errors else overtime_hours(shifts, hours_per_day)
+        worked = Decimal(holidays_worked(shifts))
     else:
         overtime = _number(data.get("overtime_hours"), "overtime_hours", errors, high=Decimal(400))
+        worked = _holidays(data.get("holidays_worked"), "holidays_worked", errors)
+    if daily and worked > public_holidays:
+        errors.setdefault("public_holidays", "fewer_than_worked")
+    week = None
+    if not daily and worked:
+        week = _number(data.get("work_days_per_week"), "work_days_per_week", errors,
+                       high=Decimal(6), above_zero=True)
 
     deductions = []
     for i, row in enumerate(_rows(data, "deductions", MAX_DEDUCTIONS, errors)):
@@ -131,4 +149,5 @@ def read_form(data) -> PayRecord:
         manual_work=data.get("manual_work") is not False,
         migrant_worker=data.get("migrant_worker") is not False,
         final_salary=data.get("final_salary") is True,
+        holidays_worked=worked, public_holidays=public_holidays, work_days_per_week=week,
         allowances=allowances, deductions=tuple(deductions))

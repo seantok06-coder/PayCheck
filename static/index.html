@@ -13,6 +13,7 @@
 <form id="enter" novalidate>
   <h1 tabindex="-1">Check your pay for one month</h1>
   <p class="lead">You don't need a payslip. We don't save what you enter.</p>
+  <p class="hint">Domestic workers (maids) have different rules, so this check does not work for them.</p>
   <p id="form-error" class="error" role="alert"></p>
 
   <fieldset>
@@ -41,7 +42,7 @@
       <p class="hint">Leave out rest days and public holidays.</p></div>
     <div class="field"><label for="allowances">Allowances and other pay (if any)</label>
       <div class="money"><input id="allowances" name="allowances" inputmode="decimal" autocomplete="off"></div>
-      <p class="hint">Include any rest-day or holiday pay you were given.</p></div>
+      <p class="hint">Include any rest-day pay you were given. Leave out overtime and public holiday pay.</p></div>
     <div class="field"><label for="amount_received">Total money you received</label>
       <div class="money"><input id="amount_received" name="amount_received" inputmode="decimal" autocomplete="off"></div>
       <p class="hint">Bank transfer and cash together, for this month's work.</p></div>
@@ -71,10 +72,26 @@
         <button type="button" id="fill-go" class="second">Fill Monday to Saturday</button>
       </div>
       <p class="error" id="shifts-error" role="alert"></p>
+      <p class="hint" id="holiday-hint">Public holidays are marked and left empty. If you worked on one, add your times. If you took another day off instead, change it to a normal work day.</p>
       <ol id="shifts" class="rows"></ol>
       <button type="button" id="add-shift" class="second">Add a day</button>
       <button type="button" id="clear-shifts" class="plain">Clear all days</button>
     </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Public holidays</legend>
+    <p class="hint">Only count holidays on your normal work days. If you agreed to take another day off instead, do not count that holiday.</p>
+    <div class="field" data-show="daily"><label for="public_holidays">Public holidays this month</label>
+      <input id="public_holidays" name="public_holidays" inputmode="numeric" autocomplete="off">
+      <p class="hint">Count them all, even if you did not work. Leave out a holiday if you were absent without permission the day before or after.</p></div>
+    <div class="field" data-show="total"><label for="holidays_worked">Public holidays you worked</label>
+      <input id="holidays_worked" name="holidays_worked" inputmode="numeric" autocomplete="off">
+      <p class="hint">Leave empty if you worked none.</p></div>
+    <p data-show="timecard">We count the public holidays you worked from your work times above.</p>
+    <div class="field" data-show="monthly"><label for="work_days_per_week">Normal work days per week</label>
+      <input id="work_days_per_week" name="work_days_per_week" inputmode="decimal" value="6" autocomplete="off">
+      <p class="hint">Do not count your rest day.</p></div>
   </fieldset>
 
   <fieldset>
@@ -102,7 +119,7 @@
   <div id="slip"></div>
   <div id="findings"></div>
   <div class="note"><h2>Not included</h2>
-    <p>Extra pay for working on rest days or public holidays is not in this estimate. If you worked those days, you may be owed more.</p>
+    <p>Extra pay for working on your rest day is not in this estimate. Neither is pay for a public holiday on a day you don't normally work. If either happened, you may be owed more.</p>
     <p>For monthly pay, we assume you worked the whole month. If you started or left partway through, this estimate is too high.</p></div>
   <h2>What you can do</h2>
   <ul id="next"></ul>

@@ -2,7 +2,8 @@ import unittest
 from datetime import date, time
 from decimal import Decimal as Dec
 
-from paycheck import Deduction, DeductionType as T, PayRecord, PayType, Shift, check_pay, overtime_hours
+from paycheck import Deduction, DeductionType as T, PayRecord, PayType, Shift, check_pay, holidays_worked, overtime_hours
+from paycheck import DayKind
 
 
 def pay(basic="800", ot="0", received="0", **kw):
@@ -46,6 +47,30 @@ class Overtime(unittest.TestCase):
         r = pay(ot="80")
         self.assertIn("over_72_hours", codes(r))
         self.assertEqual(r.overtime_pay, Dec("503.50"))
+
+
+class Holidays(unittest.TestCase):
+    def test_monthly_gets_one_extra_basic_day(self):
+        # 12 x $800 / (52 x 6) = $30.769...
+        r = pay(received="830.77", holidays_worked=Dec(1), work_days_per_week=Dec(6))
+        self.assertEqual((r.holiday_pay, r.expected_pay, r.status), (Dec("30.77"), Dec("830.77"), "matches"))
+        two = pay(holidays_worked=Dec(2), work_days_per_week=Dec(6))
+        self.assertEqual(two.holiday_pay, Dec("61.54"))  # rounded only once
+
+    def test_daily_paid_for_holiday_and_extra_if_worked(self):
+        kw = dict(pay_type=PayType.DAILY, days_worked=Dec(24), hours_per_day=Dec(8), public_holidays=Dec(2))
+        self.assertEqual(pay("40", **kw).holiday_pay, Dec(80))
+        self.assertEqual(pay("40", holidays_worked=Dec(1), **kw).holiday_pay, Dec(120))
+
+    def test_above_salary_limit_still_due_but_flagged(self):
+        r = pay("5200", holidays_worked=Dec(1), work_days_per_week=Dec(5))
+        self.assertEqual((r.holiday_pay, codes(r)), (Dec(240), ["holiday_time_off"]))
+
+    def test_impossible_input(self):
+        with self.assertRaises(TypeError):
+            pay(holidays_worked=Dec(1))  # work days per week missing
+        with self.assertRaises(ValueError):
+            pay("40", pay_type=PayType.DAILY, days_worked=Dec(24), hours_per_day=Dec(8), holidays_worked=Dec(1))
 
 
 class Deductions(unittest.TestCase):
@@ -99,8 +124,8 @@ class Comparison(unittest.TestCase):
 
 
 class Timecard(unittest.TestCase):
-    def shift(self, day, start=8, end=17, brk=60, special=False):  # 7 Dec 2026 is a Monday
-        return Shift(date(2026, 12, day), time(start), time(end), brk, special)
+    def shift(self, day, start=8, end=17, brk=60, kind=DayKind.NORMAL):  # 7 Dec 2026 is a Monday
+        return Shift(date(2026, 12, day), time(start), time(end), brk, kind)
 
     def test_beyond_normal_day(self):
         self.assertEqual(overtime_hours([self.shift(7, end=20), self.shift(8)]), 3)
@@ -122,9 +147,16 @@ class Timecard(unittest.TestCase):
         days = [10, 11, 12, 14, 15, 16]  # Thu-Sat then Mon-Wed: 24 hours each week
         self.assertEqual(overtime_hours([self.shift(d) for d in days]), 0)
 
-    def test_rest_day_only_counts_excess(self):
+    def test_rest_day_and_holiday_only_count_excess(self):
         week = [self.shift(d) for d in range(7, 12)]  # 40 hours
-        self.assertEqual(overtime_hours(week + [self.shift(13, end=19, special=True)]), 2)
+        for kind in (DayKind.REST, DayKind.HOLIDAY):
+            with self.subTest(kind=kind):
+                self.assertEqual(overtime_hours(week + [self.shift(12, end=19, kind=kind)]), 2)
+
+    def test_holidays_worked_counts_days_not_shifts(self):
+        H = DayKind.HOLIDAY
+        shifts = [self.shift(7, 8, 12, 0, H), self.shift(7, 13, 17, 0, H), self.shift(8, kind=DayKind.REST)]
+        self.assertEqual(holidays_worked(shifts), 1)
 
     def test_impossible_shift(self):
         for s in (self.shift(7, 8, 8), self.shift(7, 8, 9, 60)):

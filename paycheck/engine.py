@@ -62,6 +62,10 @@ class PayRecord:
     manual_work: bool = True
     migrant_worker: bool = True
     final_salary: bool = False
+    # Holidays on normal work days only. Leave out any swapped for another day off.
+    holidays_worked: Decimal = ZERO
+    public_holidays: Decimal = ZERO  # daily-rated only: all paid holidays, worked or not
+    work_days_per_week: Decimal | None = None  # monthly-rated, needed if holidays_worked > 0
     allowances: Decimal = ZERO
     deductions: tuple[Deduction, ...] = ()
 
@@ -80,6 +84,8 @@ class Result:
     hourly_rate: Decimal  # rounded for display; the sums use the exact rate
     overtime_rate: Decimal
     overtime_pay: Decimal
+    holiday_day_rate: Decimal
+    holiday_pay: Decimal
     gross_pay: Decimal
     accepted_deductions: Decimal
     questioned_deductions: Decimal
@@ -95,10 +101,13 @@ def cents(value: Decimal) -> Decimal:
 
 def _validate(r: PayRecord) -> None:
     amounts = {"basic_rate": r.basic_rate, "overtime_hours": r.overtime_hours,
-               "amount_received": r.amount_received, "allowances": r.allowances}
+               "amount_received": r.amount_received, "allowances": r.allowances,
+               "holidays_worked": r.holidays_worked, "public_holidays": r.public_holidays}
     amounts |= {f"deduction ({d.type.value})": d.amount for d in r.deductions}
     if r.pay_type is PayType.DAILY:
         amounts |= {"days_worked": r.days_worked, "hours_per_day": r.hours_per_day}
+    elif r.holidays_worked:
+        amounts["work_days_per_week"] = r.work_days_per_week
     for name, value in amounts.items():
         if not isinstance(value, Decimal):
             raise TypeError(f"{name} must be a Decimal")
@@ -108,6 +117,10 @@ def _validate(r: PayRecord) -> None:
         raise ValueError("basic_rate must be more than 0")
     if r.pay_type is PayType.DAILY and not 0 < r.hours_per_day <= 24:
         raise ValueError("hours_per_day must be between 0 and 24")
+    if r.pay_type is PayType.DAILY and r.holidays_worked > r.public_holidays:
+        raise ValueError("holidays_worked cannot be more than public_holidays")
+    if r.pay_type is PayType.MONTHLY and r.holidays_worked and not 0 < r.work_days_per_week <= 7:
+        raise ValueError("work_days_per_week must be between 0 and 7")
 
 
 def _check_deductions(r: PayRecord, gross: Decimal, findings: list[Finding]) -> Decimal:
@@ -153,6 +166,21 @@ def _check_deductions(r: PayRecord, gross: Decimal, findings: list[Finding]) -> 
     return questioned
 
 
+def _holiday_pay(r: PayRecord) -> tuple[Decimal, Decimal]:
+    """Return one day's basic pay and the total holiday pay due on top of basic pay.
+
+    Working a holiday earns an extra day's basic pay. The holiday itself is already inside a
+    monthly salary, but a daily-rated worker is owed a day's pay for it, worked or not. That day
+    is due at the gross rate; we use the basic rate, so it may be low if there are allowances.
+    """
+    if r.pay_type is PayType.DAILY:
+        return r.basic_rate, r.basic_rate * (r.public_holidays + r.holidays_worked)
+    if not r.holidays_worked:
+        return ZERO, ZERO
+    day_rate = 12 * r.basic_rate / (52 * r.work_days_per_week)
+    return day_rate, day_rate * r.holidays_worked
+
+
 def check_pay(r: PayRecord) -> Result:
     _validate(r)
     findings: list[Finding] = []
@@ -180,7 +208,12 @@ def check_pay(r: PayRecord) -> Result:
                                 "the usual 72-hour monthly limit. It should still be paid.",
                                 rules.HOURS_PAGE))
 
-    gross = basic_pay + overtime_pay + r.allowances
+    holiday_day_rate, holiday_pay = _holiday_pay(r)
+    if not covered and r.holidays_worked > 0:
+        findings.append(Finding("holiday_time_off", f"Basic pay is above ${limit}, so your employer may "
+                                "give time off for holiday work instead of extra pay.", rules.HOLIDAYS_PAGE))
+
+    gross = basic_pay + overtime_pay + holiday_pay + r.allowances
     questioned = _check_deductions(r, gross, findings)
     accepted = sum((d.amount for d in r.deductions), ZERO) - questioned
     expected = cents(gross - accepted)
@@ -193,5 +226,5 @@ def check_pay(r: PayRecord) -> Result:
     else:
         status = "matches"
     return Result(status, cents(basic_pay), cents(hourly), cents(overtime_rate), cents(overtime_pay),
-                  cents(gross), cents(accepted), cents(questioned), expected, r.amount_received,
+                  cents(holiday_day_rate), cents(holiday_pay), cents(gross), cents(accepted), cents(questioned), expected, r.amount_received,
                   difference, tuple(findings))

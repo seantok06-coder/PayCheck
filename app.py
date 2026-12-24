@@ -34,7 +34,8 @@ def check():
     except FormError as e:
         return jsonify(errors=e.errors), 400
     hours = record.overtime_hours.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    return jsonify(result=_plain(asdict(check_pay(record))), overtime_hours=_plain(hours))
+    return jsonify(result=_plain(asdict(check_pay(record))), overtime_hours=_plain(hours),
+                   holidays_worked=_plain(record.holidays_worked))
 
 
 @app.after_request
