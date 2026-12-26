@@ -28,6 +28,14 @@ would need the paid tier, where Google says it does not use content this way.
 
 `python samples/check.py` reads the made-up samples with the real AI and counts its mistakes.
 
+## Put it online
+`render.yaml` sets up a free web service on [Render](https://render.com). Push the repo to GitHub, then in
+the Render dashboard choose New > Blueprint, connect the repo and enter your `GEMINI_API_KEY`. A free
+service sleeps after 15 minutes without visitors and takes about a minute to wake up.
+
+Google's terms allow only the paid tier for apps offered to people in the UK, Switzerland or the European
+Economic Area, so the page asks people there not to use photo reading.
+
 ## How AI is used
 The AI only copies what is on the paper into the form. It never works out pay. Rows it finds hard to
 read are flagged, missing values are left blank for the person to fill in, and they confirm everything

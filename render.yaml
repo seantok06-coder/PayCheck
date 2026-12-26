@@ -1,0 +1,15 @@
+# Hosting setup for render.com. The dashboard asks for GEMINI_API_KEY when you create the service.
+services:
+  - type: web
+    name: paycheck-sg
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    # One process keeps memory low and PHOTO_DAILY_LIMIT exact. Threads let other people use the page
+    # while a photo is read, which can take over a minute when the AI service is busy.
+    startCommand: gunicorn app:app --workers 1 --threads 8 --timeout 120
+    healthCheckPath: /
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
