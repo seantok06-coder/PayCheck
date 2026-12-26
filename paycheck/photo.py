@@ -8,6 +8,7 @@ import logging
 import os
 import re
 import threading
+import time
 from datetime import date
 from typing import Literal
 
@@ -23,6 +24,7 @@ log = logging.getLogger(__name__)
 # covers for the first. On 26 Dec 2026 both read every value in samples/ correctly; the first took
 # under 5 seconds, while gemini-3.8-flash took over 150.
 MODELS = (("gemini-3.5-flash-lite", 25), ("gemini-4-hydrogen", 55))
+RETRY_AFTER = 5  # seconds. Busy spells are often short, so the first model gets one more try.
 MAX_EDGE = 2576  # plenty for handwriting, and keeps uploads small
 MAX_PIXELS = 50_000_000
 _prepare_lock = threading.Lock()  # opening photos one at a time keeps a small server within its memory
@@ -115,14 +117,12 @@ def _ask_model(model: str, seconds: int, image: bytes) -> Reading:
         )
     except errors.APIError as e:
         log.warning("%s: error %s %s: %s", model, e.code, e.status, e.message)
-        if e.code == 429:
-            raise PhotoError("photo_busy") from None
-        # Server errors pass; anything else is a bad key, model or setting.
-        raise PhotoError("photo_not_read" if e.code >= 500 else "photo_unavailable") from None
+        # Limits and server errors pass; anything else is a bad key, model or setting.
+        raise PhotoError("photo_busy" if e.code == 429 or e.code >= 500 else "photo_unavailable") from None
     except httpx2.HTTPError as e:
         log.warning("%s: %s", model, type(e).__name__)
         timed_out = isinstance(e, httpx2.TimeoutException)
-        raise PhotoError("photo_not_read" if timed_out else "photo_unavailable") from None
+        raise PhotoError("photo_busy" if timed_out else "photo_unavailable") from None
     reason = response.candidates[0].finish_reason if response.candidates else None
     if reason == types.FinishReason.STOP and isinstance(response.parsed, Reading):
         return response.parsed
@@ -134,7 +134,12 @@ def _ask(image: bytes) -> Reading:
     if not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
         log.error("Photo reading needs GEMINI_API_KEY. See README.md.")
         raise PhotoError("photo_unavailable")
-    for model, seconds in MODELS:
+    failure = None
+    for turn, (model, seconds) in enumerate((*MODELS, MODELS[0])):
+        if turn == len(MODELS):
+            if failure.code != "photo_busy":
+                break
+            time.sleep(RETRY_AFTER)
         try:
             return _ask_model(model, seconds, image)
         except PhotoError as e:

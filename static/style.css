@@ -3,7 +3,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--page); color: var(--ink);
-  font: 17px/1.5 system-ui, "Noto Sans", "Noto Sans Bengali", "Noto Sans Tamil", sans-serif; }
+  font: 17px/1.5 system-ui, "Nirmala UI", "Noto Sans", "Noto Sans Bengali", "Noto Sans Tamil", sans-serif; }
 header { background: var(--brand); color: #fff; padding: 12px 20px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
 header strong { font-size: 20px; }
 main { max-width: 620px; margin: 0 auto; padding: 24px 16px 64px; }
@@ -70,3 +70,8 @@ a { color: var(--brand); }
 .check-me button { min-height: 32px; padding: 4px; }
 .inline { display: flex; gap: 12px; }
 .inline button { flex: none; }
+#languages { margin-left: auto; display: flex; gap: 6px; }
+#languages button { min-height: 44px; padding: 6px 12px; background: none; color: #fff; border-color: #ffffff80; }
+#languages button[aria-pressed=true] { background: #fff; color: var(--brand); border-color: #fff; }
+#languages button:focus-visible { outline-color: #fff; }
+.links a { display: inline-block; margin: 4px 16px 0 0; }

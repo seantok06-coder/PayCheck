@@ -35,10 +35,10 @@ D = DeductionType
 OUTSIDE_TOTAL_CAP = {D.ABSENCE, D.ADVANCE, D.LOAN, D.OVERPAYMENT, D.COOPERATIVE}
 # Each group shares one 25% cap.
 CATEGORY_CAPS = [
-    ("accommodation and amenities", {D.ACCOMMODATION, D.AMENITIES}),
-    ("salary advances", {D.ADVANCE}),
-    ("loans", {D.LOAN}),
-    ("damage or loss", {D.DAMAGE}),
+    ("housing", {D.ACCOMMODATION, D.AMENITIES}),
+    ("advance", {D.ADVANCE}),
+    ("loan", {D.LOAN}),
+    ("damage", {D.DAMAGE}),
 ]
 NEEDS_CONSENT = {D.OTHER, D.COOPERATIVE}
 
@@ -72,9 +72,12 @@ class PayRecord:
 
 @dataclass(frozen=True)
 class Finding:
-    code: str  # stable key, so the app can translate the message
-    message: str
+    """The page turns `code` and the details into words, in the reader's language (static/lang)."""
+    code: str
     source: str
+    amount: Decimal | None = None  # dollars
+    hours: Decimal | None = None
+    what: str | None = None  # a deduction type, or a group from CATEGORY_CAPS
 
 
 @dataclass(frozen=True)
@@ -125,8 +128,8 @@ def _validate(r: PayRecord) -> None:
 
 def _check_deductions(r: PayRecord, gross: Decimal, findings: list[Finding]) -> Decimal:
     """Return the total that looks questionable, adding a finding for each reason."""
-    def flag(code: str, message: str) -> None:
-        findings.append(Finding(code, message, rules.DEDUCTIONS_PAGE))
+    def flag(code: str, amount: Decimal, what: str | None = None) -> None:
+        findings.append(Finding(code, rules.DEDUCTIONS_PAGE, amount=cents(amount), what=what))
 
     accepted: dict[DeductionType, Decimal] = {}
     questioned = ZERO
@@ -135,16 +138,14 @@ def _check_deductions(r: PayRecord, gross: Decimal, findings: list[Finding]) -> 
             continue
         if d.type is D.WORK_PASS_COSTS and r.migrant_worker:
             questioned += d.amount
-            flag("work_pass_costs", f"${cents(d.amount)} was deducted for costs such as levy, pass "
-                 "renewal or insurance. Employers may not deduct these from migrant workers.")
+            flag("work_pass_costs", d.amount)
             continue
         if d.type in NEEDS_CONSENT and d.written_consent is False:
             questioned += d.amount
-            flag("no_consent", f"${cents(d.amount)} ({d.type.value}) was deducted without written consent.")
+            flag("no_consent", d.amount, d.type.value)
             continue
         if d.type in NEEDS_CONSENT and d.written_consent is None:
-            flag("check_consent", f"Check whether you agreed in writing to the ${cents(d.amount)} "
-                 f"deduction ({d.type.value}).")
+            flag("check_consent", d.amount, d.type.value)
         accepted[d.type] = accepted.get(d.type, ZERO) + d.amount
 
     over_category = {}  # excess per group, so the 50% check does not count it twice
@@ -154,7 +155,7 @@ def _check_deductions(r: PayRecord, gross: Decimal, findings: list[Finding]) -> 
         if excess > 0:
             over_category[name] = (excess, types)
             questioned += excess
-            flag("over_25_percent", f"Deductions for {name} are ${cents(excess)} above the 25% limit.")
+            flag("over_25_percent", excess, name)
 
     if not r.final_salary:  # the 50% cap may be exceeded when a contract ends
         capped = sum((v for t, v in accepted.items() if t not in OUTSIDE_TOTAL_CAP), ZERO)
@@ -162,7 +163,7 @@ def _check_deductions(r: PayRecord, gross: Decimal, findings: list[Finding]) -> 
         excess = capped - gross * rules.TOTAL_DEDUCTION_CAP
         if excess > 0:
             questioned += excess
-            flag("over_50_percent", f"Total deductions are ${cents(excess)} above the 50% limit.")
+            flag("over_50_percent", excess)
     return questioned
 
 
@@ -201,17 +202,13 @@ def check_pay(r: PayRecord) -> Result:
     overtime_pay = overtime_rate * r.overtime_hours
 
     if not covered and r.overtime_hours > 0:
-        findings.append(Finding("overtime_not_covered", f"Basic pay is above ${limit}, so the legal "
-                                "overtime rate may not apply. Check your contract.", rules.HOURS_PAGE))
+        findings.append(Finding("overtime_not_covered", rules.HOURS_PAGE, amount=limit))
     if r.overtime_hours > rules.MONTHLY_OVERTIME_LIMIT:
-        findings.append(Finding("over_72_hours", f"{r.overtime_hours.normalize():f} overtime hours is above "
-                                "the usual 72-hour monthly limit. It should still be paid.",
-                                rules.HOURS_PAGE))
+        findings.append(Finding("over_72_hours", rules.HOURS_PAGE, hours=r.overtime_hours))
 
     holiday_day_rate, holiday_pay = _holiday_pay(r)
     if not covered and r.holidays_worked > 0:
-        findings.append(Finding("holiday_time_off", f"Basic pay is above ${limit}, so your employer may "
-                                "give time off for holiday work instead of extra pay.", rules.HOLIDAYS_PAGE))
+        findings.append(Finding("holiday_time_off", rules.HOLIDAYS_PAGE, amount=limit))
 
     gross = basic_pay + overtime_pay + holiday_pay + r.allowances
     questioned = _check_deductions(r, gross, findings)

@@ -3,130 +3,137 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PayCheck: check your pay</title>
+<title data-i18n="title">PayCheck: check your pay</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header><strong>PayCheck</strong><span>For workers in Singapore</span></header>
+<header><strong>PayCheck</strong><span data-i18n="tagline">For workers in Singapore</span>
+  <div id="languages" role="group" aria-label="Language" data-i18n-label="language">
+    <button type="button" value="en" lang="en">English</button>
+    <button type="button" value="bn" lang="bn">বাংলা</button>
+    <button type="button" value="ta" lang="ta">தமிழ்</button>
+  </div>
+</header>
 <main>
+<p id="draft-note" class="check-me" data-i18n="draft_note" hidden>This translation is a draft. If something is unclear, check the English.</p>
 
 <form id="enter" novalidate>
-  <h1 tabindex="-1">Check your pay for one month</h1>
-  <p class="lead">You don't need a payslip. We don't save what you enter.</p>
-  <p class="hint">Domestic workers (maids) have different rules, so this check does not work for them.</p>
+  <h1 tabindex="-1" data-i18n="enter_title">Check your pay for one month</h1>
+  <p class="lead" data-i18n="enter_lead">You don't need a payslip. We don't save what you enter.</p>
+  <p class="hint" data-i18n="enter_domestic">Domestic workers (maids) have different rules, so this check does not work for them.</p>
   <p id="form-error" class="error" role="alert"></p>
 
   <fieldset>
-    <legend>Start with a photo</legend>
-    <p>Take a photo of your timecard or payslip and we will fill in what we can. You can also skip this and type.</p>
-    <p class="check-me"><strong>This is a demo. Only use made-up documents, not real ones.</strong> Photos are sent to Google's free Gemini service. Google may use them to improve its products, and people there may see them. We do not keep them. You must be 18 or older, and not in the UK, Switzerland or the European Economic Area.</p>
-    <label class="upload second" for="photo">Choose or take a photo</label>
+    <legend data-i18n="photo_title">Start with a photo</legend>
+    <p data-i18n="photo_intro">Take a photo of your timecard or payslip and we will fill in what we can. You can also skip this and type.</p>
+    <p class="check-me"><strong data-i18n="photo_demo">This is a demo. Only use made-up documents, not real ones.</strong> <span data-i18n="photo_privacy">Photos are sent to Google's free Gemini service. Google may use them to improve its products, and people there may see them. We do not keep them. You must be 18 or older, and not in the UK, Switzerland or the European Economic Area.</span></p>
+    <label class="upload second" for="photo" data-i18n="photo_button">Choose or take a photo</label>
     <input type="file" id="photo" accept="image/jpeg,image/png,image/webp">
     <p id="photo-status" role="status"></p>
     <p id="photo-error" class="error" role="alert"></p>
   </fieldset>
 
   <fieldset>
-    <legend>Your job</legend>
-    <div class="field"><span class="label" id="l-pay">How is your basic pay set?</span>
+    <legend data-i18n="job_title">Your job</legend>
+    <div class="field"><span class="label" id="l-pay" data-i18n="pay_type">How is your basic pay set?</span>
       <div class="choices" role="radiogroup" aria-labelledby="l-pay">
-        <label><input type="radio" name="pay_type" value="monthly" checked> Per month</label>
-        <label><input type="radio" name="pay_type" value="daily"> Per day</label>
+        <label><input type="radio" name="pay_type" value="monthly" checked> <span data-i18n="per_month">Per month</span></label>
+        <label><input type="radio" name="pay_type" value="daily"> <span data-i18n="per_day">Per day</span></label>
       </div></div>
-    <div class="field"><span class="label" id="l-work">Is your work mostly manual?</span>
+    <div class="field"><span class="label" id="l-work" data-i18n="manual">Is your work mostly manual?</span>
       <div class="choices" role="radiogroup" aria-labelledby="l-work">
-        <label><input type="radio" name="manual_work" value="yes" checked> Yes</label>
-        <label><input type="radio" name="manual_work" value="no"> No</label>
-      </div><p class="hint">For example building, cleaning, driving or shipyard work.</p></div>
-    <label class="check"><input type="checkbox" name="migrant_worker" checked> I am a migrant worker on a work pass</label>
-    <label class="check"><input type="checkbox" name="final_salary"> This is my last salary from this employer</label>
+        <label><input type="radio" name="manual_work" value="yes" checked> <span data-i18n="yes">Yes</span></label>
+        <label><input type="radio" name="manual_work" value="no"> <span data-i18n="no">No</span></label>
+      </div><p class="hint" data-i18n="manual_hint">For example building, cleaning, driving or shipyard work.</p></div>
+    <label class="check"><input type="checkbox" name="migrant_worker" checked> <span data-i18n="migrant">I am a migrant worker on a work pass</span></label>
+    <label class="check"><input type="checkbox" name="final_salary"> <span data-i18n="final_salary">This is my last salary from this employer</span></label>
   </fieldset>
 
   <fieldset>
-    <legend>Your pay</legend>
-    <div class="field"><label for="basic_rate" id="basic-label">Basic pay per month</label>
+    <legend data-i18n="pay_title">Your pay</legend>
+    <div class="field"><label for="basic_rate" id="basic-label" data-i18n="basic_month">Basic pay per month</label>
       <div class="money"><input id="basic_rate" name="basic_rate" inputmode="decimal" autocomplete="off"></div>
-      <p class="hint">Without overtime or allowances. It is in your work contract.</p></div>
-    <div class="field" data-show="daily"><label for="days_worked">Days worked this month</label>
+      <p class="hint" data-i18n="basic_hint">Without overtime or allowances. It is in your work contract.</p></div>
+    <div class="field" data-show="daily"><label for="days_worked" data-i18n="days_worked">Days worked this month</label>
       <input id="days_worked" name="days_worked" inputmode="decimal" autocomplete="off">
-      <p class="hint">Leave out rest days and public holidays.</p></div>
-    <div class="field"><label for="allowances">Allowances and other pay (if any)</label>
+      <p class="hint" data-i18n="days_worked_hint">Leave out rest days and public holidays.</p></div>
+    <div class="field"><label for="allowances" data-i18n="allowances">Allowances and other pay (if any)</label>
       <div class="money"><input id="allowances" name="allowances" inputmode="decimal" autocomplete="off"></div>
-      <p class="hint">Include any rest-day pay you were given. Leave out overtime and public holiday pay.</p></div>
-    <div class="field"><label for="amount_received">Total money you received</label>
+      <p class="hint" data-i18n="allowances_hint">Include any rest-day pay you were given. Leave out overtime and public holiday pay.</p></div>
+    <div class="field"><label for="amount_received" data-i18n="received">Total money you received</label>
       <div class="money"><input id="amount_received" name="amount_received" inputmode="decimal" autocomplete="off"></div>
-      <p class="hint">Bank transfer and cash together, for this month's work.</p></div>
+      <p class="hint" data-i18n="received_hint">Bank transfer and cash together, for this month's work.</p></div>
   </fieldset>
 
   <fieldset>
-    <legend>Your overtime</legend>
-    <div class="choices" role="radiogroup" aria-label="How to enter overtime">
-      <label><input type="radio" name="overtime_mode" value="total" checked> I know my total hours</label>
-      <label><input type="radio" name="overtime_mode" value="timecard"> Count from my work times</label>
+    <legend data-i18n="ot_title">Your overtime</legend>
+    <div class="choices" role="radiogroup" aria-label="Your overtime" data-i18n-label="ot_title">
+      <label><input type="radio" name="overtime_mode" value="total" checked> <span data-i18n="ot_total">I know my total hours</span></label>
+      <label><input type="radio" name="overtime_mode" value="timecard"> <span data-i18n="ot_timecard">Count from my work times</span></label>
     </div>
-    <div class="field" data-show="total"><label for="overtime_hours">Overtime hours this month</label>
+    <div class="field" data-show="total"><label for="overtime_hours" data-i18n="ot_hours">Overtime hours this month</label>
       <input id="overtime_hours" name="overtime_hours" inputmode="decimal" autocomplete="off">
-      <p class="hint">Enter 0 if you did no overtime.</p></div>
-    <div class="field" data-show="daily timecard"><label for="hours_per_day">Normal work hours per day</label>
+      <p class="hint" data-i18n="ot_hours_hint">Enter 0 if you did no overtime.</p></div>
+    <div class="field" data-show="daily timecard"><label for="hours_per_day" data-i18n="normal_hours">Normal work hours per day</label>
       <input id="hours_per_day" name="hours_per_day" inputmode="decimal" value="8" autocomplete="off">
-      <p class="hint">Without breaks. It is in your work contract.</p></div>
+      <p class="hint" data-i18n="normal_hours_hint">Without breaks. It is in your work contract.</p></div>
     <div data-show="timecard">
       <div id="fill" class="fill">
-        <p class="label">Start with your usual times, then change the days that were different.</p>
+        <p class="label" data-i18n="fill_intro">Start with your usual times, then change the days that were different.</p>
         <div class="grid">
-          <label>Month <input type="month" id="fill-month"></label>
-          <label>Start <input type="time" id="fill-start" value="08:00"></label>
-          <label>End <input type="time" id="fill-end" value="17:00"></label>
-          <label>Break (minutes) <input id="fill-break" inputmode="numeric" value="60"></label>
+          <label><span data-i18n="month">Month</span> <input type="month" id="fill-month"></label>
+          <label><span data-i18n="start">Start</span> <input type="time" id="fill-start" value="08:00"></label>
+          <label><span data-i18n="end">End</span> <input type="time" id="fill-end" value="17:00"></label>
+          <label><span data-i18n="break_minutes">Break (minutes)</span> <input id="fill-break" inputmode="numeric" value="60"></label>
         </div>
-        <button type="button" id="fill-go" class="second">Fill Monday to Saturday</button>
+        <button type="button" id="fill-go" class="second" data-i18n="fill_go">Fill Monday to Saturday</button>
       </div>
       <p class="error" id="shifts-error" role="alert"></p>
-      <p class="hint" id="holiday-hint">Public holidays are marked and left empty. If you worked on one, add your times. If you took another day off instead, change it to a normal work day.</p>
+      <p class="hint" id="holiday-hint" data-i18n="holiday_hint">Public holidays are marked and left empty. If you worked on one, add your times. If you took another day off instead, change it to a normal work day.</p>
       <div id="set-break" class="note" hidden>
-        <p><label for="break-all">Your timecard does not show breaks. How many minutes was your usual break?</label></p>
+        <p><label for="break-all" data-i18n="no_breaks">Your timecard does not show breaks. How many minutes was your usual break?</label></p>
         <div class="inline"><input id="break-all" inputmode="numeric" autocomplete="off">
-          <button type="button" id="break-go" class="second">Use for these days</button></div>
+          <button type="button" id="break-go" class="second" data-i18n="break_go">Use for these days</button></div>
       </div>
       <ol id="shifts" class="rows"></ol>
-      <button type="button" id="add-shift" class="second">Add a day</button>
-      <button type="button" id="clear-shifts" class="plain">Clear all days</button>
+      <button type="button" id="add-shift" class="second" data-i18n="add_day">Add a day</button>
+      <button type="button" id="clear-shifts" class="plain" data-i18n="clear_days">Clear all days</button>
     </div>
   </fieldset>
 
   <fieldset>
-    <legend>Public holidays</legend>
-    <p class="hint">Only count holidays on your normal work days. If you agreed to take another day off instead, do not count that holiday.</p>
-    <div class="field" data-show="daily"><label for="public_holidays">Public holidays this month</label>
+    <legend data-i18n="ph_title">Public holidays</legend>
+    <p class="hint" data-i18n="ph_intro">Only count holidays on your normal work days. If you agreed to take another day off instead, do not count that holiday.</p>
+    <div class="field" data-show="daily"><label for="public_holidays" data-i18n="ph_month">Public holidays this month</label>
       <input id="public_holidays" name="public_holidays" inputmode="numeric" autocomplete="off">
-      <p class="hint">Count them all, even if you did not work. Leave out a holiday if you were absent without permission the day before or after.</p></div>
-    <div class="field" data-show="total"><label for="holidays_worked">Public holidays you worked</label>
+      <p class="hint" data-i18n="ph_month_hint">Count them all, even if you did not work. Leave out a holiday if you were absent without permission the day before or after.</p></div>
+    <div class="field" data-show="total"><label for="holidays_worked" data-i18n="ph_worked">Public holidays you worked</label>
       <input id="holidays_worked" name="holidays_worked" inputmode="numeric" autocomplete="off">
-      <p class="hint">Leave empty if you worked none.</p></div>
-    <p data-show="timecard">We count the public holidays you worked from your work times above.</p>
-    <div class="field" data-show="monthly"><label for="work_days_per_week">Normal work days per week</label>
+      <p class="hint" data-i18n="ph_worked_hint">Leave empty if you worked none.</p></div>
+    <p data-show="timecard" data-i18n="ph_counted">We count the public holidays you worked from your work times above.</p>
+    <div class="field" data-show="monthly"><label for="work_days_per_week" data-i18n="week_days">Normal work days per week</label>
       <input id="work_days_per_week" name="work_days_per_week" inputmode="decimal" value="6" autocomplete="off">
-      <p class="hint">Do not count your rest day.</p></div>
+      <p class="hint" data-i18n="week_days_hint">Do not count your rest day.</p></div>
   </fieldset>
 
   <fieldset>
-    <legend>Money taken from your pay</legend>
-    <p class="hint">Add each deduction you know about. Skip this if there were none.</p>
+    <legend data-i18n="ded_title">Money taken from your pay</legend>
+    <p class="hint" data-i18n="ded_intro">Add each deduction you know about. Skip this if there were none.</p>
     <p class="error" id="deductions-error" role="alert"></p>
     <ol id="deductions" class="rows"></ol>
-    <button type="button" id="add-deduction" class="second">Add a deduction</button>
+    <button type="button" id="add-deduction" class="second" data-i18n="ded_add">Add a deduction</button>
   </fieldset>
 
-  <button class="main">Continue</button>
+  <button class="main" disabled data-i18n="continue">Continue</button>
 </form>
 
 <section id="confirm" hidden>
-  <h1 tabindex="-1">Is this correct?</h1>
-  <p class="lead">One wrong number changes the answer. Compare these with your own records.</p>
+  <h1 tabindex="-1" data-i18n="confirm_title">Is this correct?</h1>
+  <p class="lead" data-i18n="confirm_lead">One wrong number changes the answer. Compare these with your own records.</p>
   <p id="unclear-warning" class="check-me" hidden></p>
   <dl id="summary"></dl>
-  <button type="button" id="yes" class="main">Yes, show my result</button>
-  <button type="button" class="second wide edit">Change something</button>
+  <button type="button" id="yes" class="main" data-i18n="confirm_yes">Yes, show my result</button>
+  <button type="button" class="second wide edit" data-i18n="confirm_edit">Change something</button>
 </section>
 
 <section id="result" hidden>
@@ -134,13 +141,13 @@
   <p class="lead" id="meaning"></p>
   <div id="slip"></div>
   <div id="findings"></div>
-  <div class="note"><h2>Not included</h2>
-    <p>Extra pay for working on your rest day is not in this estimate. Neither is pay for a public holiday on a day you don't normally work. If either happened, you may be owed more.</p>
-    <p>For monthly pay, we assume you worked the whole month. If you started or left partway through, this estimate is too high.</p></div>
-  <h2>What you can do</h2>
+  <div class="note"><h2 data-i18n="not_included">Not included</h2>
+    <p data-i18n="not_included_rest">Extra pay for working on your rest day is not in this estimate. Neither is pay for a public holiday on a day you don't normally work. If either happened, you may be owed more.</p>
+    <p data-i18n="not_included_part">For monthly pay, we assume you worked the whole month. If you started or left partway through, this estimate is too high.</p></div>
+  <h2 data-i18n="next_title">What you can do</h2>
   <ul id="next"></ul>
-  <p class="hint">This is an estimate, not legal advice.</p>
-  <button type="button" class="second wide edit">Change my numbers</button>
+  <p class="hint" data-i18n="not_advice">This is an estimate, not legal advice.</p>
+  <button type="button" class="second wide edit" data-i18n="result_edit">Change my numbers</button>
 </section>
 
 </main>

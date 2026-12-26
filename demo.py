@@ -11,4 +11,4 @@ print(f"Expected pay         ${r.expected_pay}")
 print(f"Received             ${r.amount_received}")
 print(f"Result               {r.status}: ${r.difference}")
 for f in r.findings:
-    print(f"- {f.message}")
+    print(f"- {f.code}")

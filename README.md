@@ -28,6 +28,11 @@ would need the paid tier, where Google says it does not use content this way.
 
 `python samples/check.py` reads the made-up samples with the real AI and counts its mistakes.
 
+## Languages
+The page works in English, Bengali and Tamil. All wording is in `static/lang`, one file per language, and
+the tests check that no message is missing. The Bengali and Tamil are AI-written drafts that a fluent
+speaker has not checked yet, and the page says so.
+
 ## Put it online
 `render.yaml` sets up a free web service on [Render](https://render.com). Push the repo to GitHub, then in
 the Render dashboard choose New > Blueprint, connect the repo and enter your `GEMINI_API_KEY`. A free

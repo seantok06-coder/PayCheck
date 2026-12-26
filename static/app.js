@@ -1,41 +1,9 @@
 const $ = (id) => document.getElementById(id);
 const form = $("enter");
 
-const ERRORS = {
-  required: "Please fill this in.",
-  not_a_number: "Use numbers only, like 800 or 62.5.",
-  out_of_range: "This number is too small or too big. Please check it.",
-  incomplete: "This day needs a date, a start time and an end time.",
-  bad_times: "Check the start, end and break times for this day.",
-  overlaps: "These times overlap with another entry.",
-  over_a_month: "Enter work times for one month only.",
-  whole_number: "Use a whole number, like 1 or 2.",
-  fewer_than_worked: "This is less than the number of public holidays you worked.",
-  needs_break: "Add the break minutes for this day. Enter 0 if you had no break.",
-  photo_bad_file: "We could not open this file. Use a JPG or PNG photo.",
-  photo_too_big: "This photo is too big. Try a smaller one.",
-  photo_not_pay: "This does not look like a timecard or payslip. Try another photo, or type your numbers below.",
-  photo_not_read: "We could not read this photo. Try again in good light, or type your numbers below.",
-  photo_busy: "Too many photos are being read right now. Try again later, or type your numbers below.",
-  no_connection: "Could not reach PayCheck. Check your internet connection and try again.",
-  photo_unavailable: "Photo reading is not working right now. You can still type your numbers below.",
-  too_many: "There are too many entries.",
-  invalid: "Something here is not right. Please check it.",
-};
-const DEDUCTIONS = {
-  accommodation: "Housing or dormitory",
-  amenities: "Food, transport or other services",
-  advance: "Repaying a salary advance",
-  loan: "Repaying a loan",
-  absence: "Days I did not work",
-  damage: "Damage or lost items",
-  overpayment: "Paid too much before",
-  work_pass_costs: "Levy, work pass, insurance, medical or training",
-  cpf: "CPF",
-  cooperative: "Co-operative society",
-  other: "Something else",
-};
-const DAY_KINDS = { normal: "Normal work day", holiday: "Public holiday", rest: "Rest day" };
+const DEDUCTIONS = ["accommodation", "amenities", "advance", "loan", "absence", "damage", "overpayment",
+  "work_pass_costs", "cpf", "cooperative", "other"];
+const DAY_KINDS = ["normal", "holiday", "rest"];
 // From https://www.mom.gov.sg/employment-practices/public-holidays, for people whose rest day is
 // Sunday: a holiday on a Sunday moves to the Monday. Add 2028 when it is published.
 const HOLIDAYS = new Set(["2026-01-01", "2026-02-17", "2026-02-18", "2026-03-21", "2026-04-03", "2026-05-01",
@@ -58,7 +26,53 @@ function h(tag, props = {}, ...children) {
 const money = (text) => "$" + Number(text).toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const typedMoney = (text) => money(text.replace(/[$,\s]/g, "") || 0); // as the server reads it
 const choice = (name) => form.elements[name].value;
-const link = (href, text) => h("a", { href, target: "_blank", rel: "noopener" }, text);
+
+/* ---------- languages ---------- */
+
+const LANGUAGES = ["en", "bn", "ta"];
+const words = Object.fromEntries(await Promise.all(LANGUAGES.map(
+  async (code) => [code, await (await fetch(`/static/lang/${code}.json`)).json()])));
+let language = "en";
+
+/** Words for `key`. A value can itself need translating: {key, vars}, or {weekday: "2026-11-02"}. */
+function t(key, vars = {}) {
+  return (words[language][key] ?? words.en[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => {
+    const value = vars[name];
+    if (value?.key) return t(value.key, value.vars);
+    if (value?.weekday) return new Date(value.weekday + "T00:00").toLocaleDateString(language, { weekday: "long" });
+    return String(value);
+  });
+}
+
+/** Set an element's words and remember them, so they change with the language. No key clears it. */
+function setText(el, key, vars) {
+  delete el.dataset.i18n;
+  delete el.dataset.vars;
+  if (key) el.dataset.i18n = key;
+  if (vars) el.dataset.vars = JSON.stringify(vars);
+  el.textContent = key ? t(key, vars) : "";
+  return el;
+}
+const tx = (tag, key, vars, props) => setText(h(tag, props), key, vars);
+const link = (href, key) => tx("a", key, null, { href, target: "_blank", rel: "noopener" });
+const errorKey = (code) => (words.en["err_" + code] ? "err_" + code : "err_invalid");
+
+function setLanguage(code) {
+  language = code;
+  document.documentElement.lang = code;
+  for (const el of document.querySelectorAll("[data-i18n]")) {
+    el.textContent = t(el.dataset.i18n, JSON.parse(el.dataset.vars ?? "{}"));
+  }
+  for (const el of document.querySelectorAll("[data-i18n-label]")) el.setAttribute("aria-label", t(el.dataset.i18nLabel));
+  for (const button of $("languages").children) button.setAttribute("aria-pressed", String(button.value === code));
+  $("draft-note").hidden = code === "en";
+}
+
+function savedLanguage() {
+  let saved = null;
+  try { saved = localStorage.getItem("language"); } catch { /* storage is turned off */ }
+  return [saved, ...navigator.languages.map((l) => l.split("-")[0])].find((l) => LANGUAGES.includes(l)) ?? "en";
+}
 
 /* ---------- entry form ---------- */
 
@@ -67,7 +81,7 @@ function updateVisibility() {
   for (const el of form.querySelectorAll("[data-show]")) {
     el.hidden = !el.dataset.show.split(" ").some((name) => on.includes(name));
   }
-  $("basic-label").textContent = choice("pay_type") === "daily" ? "Basic pay per day" : "Basic pay per month";
+  setText($("basic-label"), choice("pay_type") === "daily" ? "basic_day" : "basic_month");
   const hasDays = $("shifts").children.length > 0;
   $("fill").hidden = hasDays;
   $("clear-shifts").hidden = !hasDays;
@@ -75,39 +89,44 @@ function updateVisibility() {
   $("set-break").hidden = !emptyBreaks().length;
 }
 
-function removeButton(row, name) {
-  return h("button", { type: "button", className: "plain", "aria-label": `Remove this ${name}`,
-    onclick: () => { row.remove(); updateVisibility(); } }, "Remove");
+function removeButton(row, label) {
+  const button = tx("button", "remove", null, { type: "button", className: "plain",
+    onclick: () => { row.remove(); updateVisibility(); } });
+  button.dataset.i18nLabel = label;
+  button.setAttribute("aria-label", t(label));
+  return button;
 }
+
+const field = (key, input, props) => h("label", props, tx("span", key), " ", input);
+const options = (list, prefix) => list.map((value) => tx("option", prefix + value, null, { value }));
 
 function addShift({ day = "", start = "", end = "", break_minutes = 0, kind = "normal", unclear = false } = {}) {
   const row = h("li", { className: "shift" });
   const weekday = h("strong");
   const date = h("input", { type: "date", name: "day", value: day });
   const showWeekday = () => {
-    weekday.textContent = date.value
-      ? new Date(date.value + "T00:00").toLocaleDateString("en-SG", { weekday: "long" }) : "New day";
+    if (date.value) setText(weekday, "weekday", { day: { weekday: date.value } });
+    else setText(weekday, "new_day");
   };
-  const kinds = h("select", { name: "kind" },
-    ...Object.entries(DAY_KINDS).map(([value, text]) => h("option", { value }, text)));
+  const kinds = h("select", { name: "kind" }, ...options(DAY_KINDS, "kind_"));
   kinds.value = kind;
   date.addEventListener("change", showWeekday);
   showWeekday();
   if (unclear) {
     // Goes away once the person has looked at the row and changed or accepted something in it.
-    const note = h("p", { className: "check-me" }, "Hard to read. Please check this day. ",
-      h("button", { type: "button", className: "plain", onclick: () => note.remove() }, "It is correct"));
+    const note = h("p", { className: "check-me" }, tx("span", "check_unclear"), " ",
+      tx("button", "it_is_correct", null, { type: "button", className: "plain", onclick: () => note.remove() }));
     row.append(note);
     row.addEventListener("change", () => note.remove(), { once: true });
   }
   row.append(
-    h("div", { className: "row-head" }, weekday, removeButton(row, "day")),
+    h("div", { className: "row-head" }, weekday, removeButton(row, "remove_day")),
     h("div", { className: "grid" },
-      h("label", {}, "Date ", date),
-      h("label", {}, "Start ", h("input", { type: "time", name: "start", value: start })),
-      h("label", {}, "End ", h("input", { type: "time", name: "end", value: end })),
-      h("label", {}, "Break (minutes) ", h("input", { name: "break", inputMode: "numeric", value: String(break_minutes) }))),
-    h("label", {}, "Type of day ", kinds),
+      field("date", date),
+      field("start", h("input", { type: "time", name: "start", value: start })),
+      field("end", h("input", { type: "time", name: "end", value: end })),
+      field("break_minutes", h("input", { name: "break", inputMode: "numeric", value: String(break_minutes) }))),
+    field("day_type", kinds),
     h("p", { className: "error" }));
   $("shifts").append(row);
   return row;
@@ -115,20 +134,19 @@ function addShift({ day = "", start = "", end = "", break_minutes = 0, kind = "n
 
 function addDeduction({ type = "accommodation", amount = "", written_consent = null } = {}) {
   const row = h("li");
-  const select = h("select", { name: "type" },
-    ...Object.entries(DEDUCTIONS).map(([value, text]) => h("option", { value }, text)));
+  const select = h("select", { name: "type" }, ...options(DEDUCTIONS, "ded_"));
   select.value = type;
-  const consent = h("select", { name: "consent" },
-    h("option", { value: "unknown" }, "Not sure"), h("option", { value: "yes" }, "Yes"), h("option", { value: "no" }, "No"));
+  const consent = h("select", { name: "consent" }, tx("option", "not_sure", null, { value: "unknown" }),
+    tx("option", "yes", null, { value: "yes" }), tx("option", "no", null, { value: "no" }));
   consent.value = written_consent === null ? "unknown" : written_consent ? "yes" : "no";
-  const ask = h("label", {}, "Did you agree to this in writing? ", consent);
+  const ask = field("ded_consent", consent);
   const showAsk = () => { ask.hidden = !ASK_CONSENT.includes(select.value); };
   select.addEventListener("change", showAsk);
   showAsk();
   row.append(
-    h("div", { className: "row-head" }, h("strong", {}, "Deduction"), removeButton(row, "deduction")),
-    h("label", {}, "What was it for? ", select),
-    h("label", {}, "Amount ", h("div", { className: "money" },
+    h("div", { className: "row-head" }, tx("strong", "deduction"), removeButton(row, "remove_deduction")),
+    field("ded_for", select),
+    field("amount", h("div", { className: "money" },
       h("input", { name: "amount", inputMode: "decimal", autocomplete: "off", value: String(amount) }))),
     ask, h("p", { className: "error" }));
   $("deductions").append(row);
@@ -151,7 +169,7 @@ function fillMonth() {
 }
 
 function readForm() {
-  const field = (row, name) => row.querySelector(`[name=${name}]`);
+  const box = (row, name) => row.querySelector(`[name=${name}]`);
   return {
     pay_type: choice("pay_type"),
     manual_work: choice("manual_work") === "yes",
@@ -168,38 +186,38 @@ function readForm() {
     holidays_worked: $("holidays_worked").value,
     work_days_per_week: $("work_days_per_week").value,
     shifts: [...$("shifts").children].map((row) => ({
-      day: field(row, "day").value, start: field(row, "start").value, end: field(row, "end").value,
-      break_minutes: field(row, "break").value, kind: field(row, "kind").value })),
+      day: box(row, "day").value, start: box(row, "start").value, end: box(row, "end").value,
+      break_minutes: box(row, "break").value, kind: box(row, "kind").value })),
     deductions: [...$("deductions").children].map((row) => ({
-      type: field(row, "type").value, amount: field(row, "amount").value,
-      written_consent: CONSENT[field(row, "consent").value] ?? null })),
+      type: box(row, "type").value, amount: box(row, "amount").value,
+      written_consent: CONSENT[box(row, "consent").value] ?? null })),
   };
 }
 
 function clearErrors() {
-  for (const el of form.querySelectorAll(".error")) el.textContent = "";
+  for (const el of form.querySelectorAll(".error")) setText(el);
   for (const el of form.querySelectorAll("[aria-invalid]")) el.removeAttribute("aria-invalid");
 }
 
 function showErrors(errors) {
   for (const [name, code] of Object.entries(errors)) {
-    const text = ERRORS[code] ?? ERRORS.invalid;
+    const words = errorKey(code);
     const [list, index] = name.split(".");
     if (index !== undefined) {
       const row = $(list).children[index];
-      row.querySelector(".error").textContent = text;
+      setText(row.querySelector(".error"), words);
       row.querySelector(list === "shifts" ? `[name=${code === "needs_break" ? "break" : "start"}]` : "[name=amount]").setAttribute("aria-invalid", "true");
     } else if ($(name + "-error")) {
-      $(name + "-error").textContent = text;
+      setText($(name + "-error"), words);
     } else if ($(name)) {
       const input = $(name);
       const holder = input.closest(".field");
       const message = holder.querySelector(".error") ?? holder.appendChild(h("p", { className: "error", id: `e-${name}` }));
-      message.textContent = text;
+      setText(message, words);
       input.setAttribute("aria-invalid", "true");
       input.setAttribute("aria-describedby", message.id);
     } else {
-      $("form-error").textContent = text;
+      setText($("form-error"), words);
     }
   }
   const first = form.querySelector("[aria-invalid]");
@@ -217,7 +235,7 @@ const emptyBreaks = () => [...$("shifts").children]
 function markFromPhoto(input, unclear) {
   const holder = input.closest(".field");
   holder.querySelector(".check-me")?.remove();
-  const note = h("p", { className: "check-me" }, unclear ? "Hard to read. Please check." : "From your photo. Please check.");
+  const note = tx("p", unclear ? "check_unclear" : "check_photo", null, { className: "check-me" });
   holder.append(note);
   input.addEventListener("input", () => note.remove(), { once: true });
 }
@@ -246,47 +264,46 @@ function fillFromPhoto(reading) {
   if (reading.deductions.length) {
     $("deductions").replaceChildren();
     for (const d of reading.deductions) {
-      addDeduction(d).append(h("p", { className: "check-me" }, reading.unclear_fields.includes("deductions")
-        ? "Hard to read. Please check." : "From your photo. Please check."));
+      addDeduction(d).append(tx("p", reading.unclear_fields.includes("deductions") ? "check_unclear" : "check_photo",
+        null, { className: "check-me" }));
     }
   }
   updateVisibility();
 }
 
 function describe(reading) {
-  const parts = [];
-  if (reading.days.length) parts.push(`${reading.days.length} ${reading.days.length === 1 ? "day" : "days"} of work times`);
   const amounts = ["basic_rate", "days_worked", "allowances", "amount_received", "overtime_hours"]
     .filter((name) => reading[name] !== null).length + reading.deductions.length;
-  if (amounts) parts.push(`${amounts} pay ${amounts === 1 ? "detail" : "details"}`);
-  if (!parts.length) return "We could not find any numbers in this photo. Try another one, or type them below.";
-  return `We found ${parts.join(" and ")}. The AI can make mistakes, so check everything below and fill in the rest.`;
+  const found = [];
+  if (reading.days.length) found.push(tx("span", "found_days", { n: reading.days.length }), " ");
+  if (amounts) found.push(tx("span", "found_amounts", { n: amounts }), " ");
+  return found.length ? [...found, tx("span", "found_check")] : [tx("span", "found_nothing")];
 }
 
 async function readPhoto() {
   const file = $("photo").files[0];
   if (!file) return;
   $("photo").value = ""; // so the same photo can be chosen again
-  $("photo-error").textContent = "";
-  $("photo-status").textContent = "Reading your photo. This can take up to a minute.";
+  setText($("photo-error"));
+  $("photo-status").replaceChildren(tx("span", "photo_reading"));
   $("photo").disabled = true;
-  let status = "";
+  let status = [];
   try {
     const data = new FormData();
     data.append("photo", file);
     const response = await fetch("/api/photo", { method: "POST", body: data });
     const body = await response.json();
     if (body.error) {
-      $("photo-error").textContent = ERRORS[body.error] ?? ERRORS.photo_not_read;
+      setText($("photo-error"), errorKey(body.error));
     } else {
       clearErrors();
       fillFromPhoto(body.reading);
       status = describe(body.reading);
     }
   } catch {
-    $("photo-error").textContent = ERRORS.no_connection;
+    setText($("photo-error"), "err_no_connection");
   } finally {
-    $("photo-status").textContent = status;
+    $("photo-status").replaceChildren(...status);
     $("photo").disabled = false;
   }
 }
@@ -299,91 +316,95 @@ function show(id) {
   window.scrollTo(0, 0);
 }
 
+/** Values are plain text (numbers), or a key to translate. */
+const valueCell = (tag, value) => (value?.key ? tx(tag, value.key) : h(tag, {}, value));
+
 function showConfirm(entered, checked) {
   const daily = entered.pay_type === "daily";
+  const yesNo = (value) => ({ key: value ? "yes" : "no" });
   const rows = [
-    ["Work", entered.manual_work ? "Mostly manual" : "Not mostly manual"],
-    ["Migrant worker on a work pass", entered.migrant_worker ? "Yes" : "No"],
-    [daily ? "Basic pay per day" : "Basic pay per month", typedMoney(entered.basic_rate)],
+    ["row_work", { key: entered.manual_work ? "work_manual" : "work_other" }],
+    ["row_migrant", yesNo(entered.migrant_worker)],
+    [daily ? "basic_day" : "basic_month", typedMoney(entered.basic_rate)],
   ];
-  if (daily) rows.push(["Days worked", entered.days_worked]);
-  if (daily || entered.overtime_mode === "timecard") rows.push(["Normal hours per day", entered.hours_per_day]);
+  if (daily) rows.push(["row_days", entered.days_worked]);
+  if (daily || entered.overtime_mode === "timecard") rows.push(["row_normal", entered.hours_per_day]);
   if (entered.overtime_mode === "timecard") {
-    rows.push(["Days with work times", String(entered.shifts.filter((s) => s.start).length)]);
+    rows.push(["row_times", String(entered.shifts.filter((s) => s.start).length)]);
   }
-  rows.push(["Overtime hours", String(Number(checked.overtime_hours))]);
-  if (daily) rows.push(["Public holidays this month", entered.public_holidays || "0"]);
-  rows.push(["Public holidays you worked", checked.holidays_worked]);
-  if (!daily && Number(checked.holidays_worked) > 0) rows.push(["Normal work days per week", entered.work_days_per_week]);
-  if (entered.allowances) rows.push(["Allowances and other pay", typedMoney(entered.allowances)]);
-  for (const d of entered.deductions) rows.push([`Taken: ${DEDUCTIONS[d.type]}`, typedMoney(d.amount)]);
-  if (entered.final_salary) rows.push(["Last salary from this employer", "Yes"]);
-  rows.push(["Money you received", typedMoney(entered.amount_received)]);
-  $("summary").replaceChildren(...rows.map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value))));
+  rows.push(["row_ot", String(Number(checked.overtime_hours))]);
+  if (daily) rows.push(["ph_month", entered.public_holidays || "0"]);
+  rows.push(["ph_worked", checked.holidays_worked]);
+  if (!daily && Number(checked.holidays_worked) > 0) rows.push(["week_days", entered.work_days_per_week]);
+  if (entered.allowances) rows.push(["row_allowances", typedMoney(entered.allowances)]);
+  for (const d of entered.deductions) rows.push(["row_taken", typedMoney(d.amount), { what: { key: "ded_" + d.type } }]);
+  if (entered.final_salary) rows.push(["row_final", yesNo(true)]);
+  rows.push(["row_received", typedMoney(entered.amount_received)]);
+  $("summary").replaceChildren(...rows.map(([key, value, vars]) => h("div", {}, tx("dt", key, vars), valueCell("dd", value))));
   const unclear = entered.overtime_mode === "timecard" ? $("shifts").querySelectorAll(".check-me").length : 0;
   $("unclear-warning").hidden = !unclear;
-  $("unclear-warning").textContent = `${unclear} ${unclear === 1 ? "day was" : "days were"} hard to read and you have not checked ${unclear === 1 ? "it" : "them"} yet. Go back to check.`;
+  setText($("unclear-warning"), "confirm_unclear", { n: unclear });
   $("yes").onclick = () => { showResult(entered, checked); show("result"); };
   show("confirm");
 }
 
 function showResult(entered, { result: r, overtime_hours, holidays_worked }) {
-  const gap = money(Math.abs(Number(r.difference)));
   const short = r.status === "possible_shortfall";
+  const outcome = { possible_shortfall: "res_short", matches: "res_match", received_more: "res_more" }[r.status];
   $("result").dataset.status = r.status;
-  $("headline").textContent = short ? `Possible shortfall: ${gap}`
-    : r.status === "matches" ? "Your pay matches our estimate" : `You received ${gap} more than our estimate`;
-  $("meaning").textContent = short
-    ? "You received less than our estimate. There may be a reason, such as a deduction you were not told about."
-    : r.status === "matches" ? "We did not find a difference in the numbers you entered."
-    : "Your pay may include something you did not enter, such as rest-day pay or an allowance.";
+  setText($("headline"), outcome, { gap: money(Math.abs(Number(r.difference))) });
+  setText($("meaning"), outcome + "_text");
 
   const daily = entered.pay_type === "daily";
   const hours = Number(overtime_hours);
-  const line = (name, value, working, total) => h("tr", total ? { className: "total" } : {},
-    h("th", { scope: "row" }, name, ...(working ? [h("small", {}, working)] : [])), h("td", {}, value));
-  const rows = [line("Basic pay", money(r.basic_pay),
-    daily ? `${typedMoney(entered.basic_rate)} × ${entered.days_worked} days` : "")];
+  const rate = typedMoney(entered.basic_rate);
+  const hourly = money(r.hourly_rate);
+  const line = (key, value, working, vars, total) => h("tr", total ? { className: "total" } : {},
+    h("th", { scope: "row" }, tx("span", key), ...(working ? [tx("small", working, vars)] : [])), h("td", {}, value));
+
+  const rows = [daily ? line("line_basic", money(r.basic_pay), "work_days", { rate, n: entered.days_worked })
+    : line("line_basic", money(r.basic_pay))];
   if (hours > 0 && Number(r.overtime_rate) > 0) {
-    let hourly = daily ? `${typedMoney(entered.basic_rate)} ÷ ${entered.hours_per_day} hours`
-      : `12 × ${typedMoney(entered.basic_rate)} ÷ (52 × 44)`;
-    hourly += ` = ${money(r.hourly_rate)} an hour`;
-    if (!entered.manual_work && Number(r.hourly_rate) === 13.6) hourly = "Hourly rate limited to $13.60";
-    rows.push(line("Overtime", money(r.overtime_pay), `${hourly}. Then × 1.5 × ${hours} hours`));
+    let hour = daily ? { key: "work_hour_day", vars: { rate, h: entered.hours_per_day, hourly } }
+      : { key: "work_hour_month", vars: { rate, hourly } };
+    if (!entered.manual_work && Number(r.hourly_rate) === 13.6) hour = { key: "work_hour_cap", vars: { hourly } };
+    rows.push(line("line_ot", money(r.overtime_pay), "work_ot", { hour, n: hours }));
   } else if (hours > 0) {
-    rows.push(line("Overtime", money(0), "Not counted. See below."));
+    rows.push(line("line_ot", money(0), "work_ot_none"));
   }
   if (Number(r.holiday_pay) > 0) {
-    const worked = Number(holidays_worked);
-    const days = (n) => `${n} ${n === 1 ? "day" : "days"}`;
-    const extra = `${days(worked)} extra for working`;
-    rows.push(line("Public holiday pay", money(r.holiday_pay), daily
-      ? `${money(r.holiday_day_rate)} × (${days(Number(entered.public_holidays))} of holiday${worked ? ` + ${extra}` : ""})`
-      : `12 × ${typedMoney(entered.basic_rate)} ÷ (52 × ${entered.work_days_per_week}) = ${money(r.holiday_day_rate)} a day. Then × ${extra}`));
+    const day = money(r.holiday_day_rate);
+    rows.push(daily
+      ? line("line_ph", money(r.holiday_pay), "work_ph_day", { rate: day, p: entered.public_holidays, w: holidays_worked })
+      : line("line_ph", money(r.holiday_pay), "work_ph_month", { rate, d: entered.work_days_per_week, day, w: holidays_worked }));
   }
-  if (entered.allowances) rows.push(line("Allowances and other pay", typedMoney(entered.allowances)));
-  if (Number(r.accepted_deductions) > 0) {
-    rows.push(line("Deductions", "−" + money(r.accepted_deductions),
-      Number(r.questioned_deductions) > 0 ? `Leaves out ${money(r.questioned_deductions)} that may not be allowed` : ""));
-  } else if (Number(r.questioned_deductions) > 0) {
-    rows.push(line("Deductions", money(0), `Leaves out ${money(r.questioned_deductions)} that may not be allowed`));
+  if (entered.allowances) rows.push(line("row_allowances", typedMoney(entered.allowances)));
+  const questioned = Number(r.questioned_deductions) > 0;
+  if (questioned || Number(r.accepted_deductions) > 0) {
+    rows.push(line("line_ded", (Number(r.accepted_deductions) > 0 ? "−" : "") + money(r.accepted_deductions),
+      questioned ? "work_ded" : "", { amount: money(r.questioned_deductions) }));
   }
-  rows.push(line("Estimated pay", money(r.expected_pay), "", true), line("You received", money(r.amount_received)));
-  $("slip").replaceChildren(h("table", {}, h("caption", {}, "How we worked it out"), h("tbody", {}, ...rows)),
-    h("p", { className: "hint" }, "Rates are shown rounded. The total uses exact rates."));
+  rows.push(line("line_expected", money(r.expected_pay), "", null, true), line("line_received", money(r.amount_received)));
+  $("slip").replaceChildren(h("table", {}, tx("caption", "how"), h("tbody", {}, ...rows)),
+    tx("p", "rounded", null, { className: "hint" }));
 
-  $("findings").replaceChildren(...(r.findings.length ? [h("h2", {}, "Things to check"),
-    h("ul", {}, ...r.findings.map((f) => h("li", {}, f.message + " ", link(f.source, "See the official rule"))))] : []));
+  const finding = (f) => h("li", {}, tx("span", "find_" + f.code, {
+    amount: f.amount === null ? "" : money(f.amount),
+    hours: f.hours === null ? "" : String(Number(f.hours)),
+    what: f.what === null ? "" : { key: (f.code === "over_25_percent" ? "group_" : "ded_") + f.what },
+  }), " ", link(f.source, "official_rule"));
+  $("findings").replaceChildren(...(r.findings.length
+    ? [tx("h2", "things"), h("ul", {}, ...r.findings.map(finding))] : []));
 
   const next = [];
-  if (short) next.push("Ask your employer to explain the difference. Ask for an itemised payslip if you did not get one.");
-  next.push("Keep your work times, payslips, bank records and contract.");
+  if (short) next.push(tx("li", "next_ask"));
+  next.push(tx("li", "next_keep"));
   if (short || r.findings.length) {
-    next.push(h("span", {}, "To make a salary claim, go to ", link("https://www.tal.sg/tadm/eservices/employees-file-employment-claim", "TADM"),
-      ". Claim within 1 year of the first unpaid salary, or within 6 months of leaving the job. ",
-      link("https://www.tal.sg/tadm/mediation-guide-3", "Check the time limits")));
+    next.push(h("li", {}, tx("span", "next_claim"), h("div", { className: "links" },
+      link("https://www.tal.sg/tadm/eservices/employees-file-employment-claim", "link_claim"),
+      link("https://www.tal.sg/tadm/mediation-guide-3", "link_limits"))));
   }
-  $("next").replaceChildren(...next.map((item) => h("li", {}, item)));
+  $("next").replaceChildren(...next);
 }
 
 /* ---------- wiring ---------- */
@@ -402,7 +423,7 @@ form.addEventListener("submit", async (e) => {
     if (body.errors) showErrors(body.errors);
     else showConfirm(entered, body);
   } catch {
-    $("form-error").textContent = ERRORS.no_connection;
+    setText($("form-error"), "err_no_connection");
     $("form-error").scrollIntoView({ block: "center" });
   } finally {
     button.disabled = false;
@@ -424,7 +445,15 @@ $("clear-shifts").addEventListener("click", () => { $("shifts").replaceChildren(
 $("add-deduction").addEventListener("click", () => addDeduction().querySelector("select").focus());
 for (const button of document.querySelectorAll(".edit")) button.addEventListener("click", () => show("enter"));
 
+$("languages").addEventListener("click", (e) => {
+  if (!e.target.value) return;
+  setLanguage(e.target.value);
+  try { localStorage.setItem("language", e.target.value); } catch { /* storage is turned off */ }
+});
+
 const now = new Date();
 now.setDate(0); // last month: the pay most people are checking
 $("fill-month").value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 updateVisibility();
+setLanguage(savedLanguage());
+form.querySelector(".main").disabled = false; // off until now, so nothing is sent before the page is ready

@@ -72,6 +72,9 @@ class ReadPhoto(unittest.TestCase):
         key = patch.dict("os.environ", {"GEMINI_API_KEY": "test"})
         key.start()
         self.addCleanup(key.stop)
+        pause = patch("paycheck.photo.time.sleep")
+        self.pause = pause.start()
+        self.addCleanup(pause.stop)
 
     def read(self, *results):
         client, self.call = ai(*results)
@@ -107,6 +110,13 @@ class ReadPhoto(unittest.TestCase):
             self.assertEqual(models, [name for name, _ in MODELS])
         self.assertEqual(self.code(reply(None), reply(None)), "photo_not_read")
 
+    def test_tries_again_after_a_pause_when_all_are_busy(self):
+        busy = api_error(errors.ServerError, 503)
+        with self.assertLogs(level="WARNING"):
+            self.read(busy, busy, reply(reading(days=[day()])))
+        self.pause.assert_called_once()
+        self.assertEqual(self.call.call_args.kwargs["model"], MODELS[0][0])
+
     def test_empty_answer(self):
         empty = SimpleNamespace(parsed=None, candidates=None)
         self.assertEqual(self.code(empty, empty), "photo_not_read")
@@ -119,12 +129,12 @@ class ReadPhoto(unittest.TestCase):
     def test_failures_become_messages(self):
         for error, code in [(api_error(errors.ClientError, 400), "photo_unavailable"),
                             (api_error(errors.ClientError, 429), "photo_busy"),
-                            (api_error(errors.ServerError, 503), "photo_not_read"),
-                            (httpx2.ReadTimeout("slow"), "photo_not_read"),
+                            (api_error(errors.ServerError, 503), "photo_busy"),
+                            (httpx2.ReadTimeout("slow"), "photo_busy"),
                             (httpx2.ConnectError("offline"), "photo_unavailable"),
                             (reply(reading(document="other")), "photo_not_pay")]:
             with self.subTest(code=code, error=type(error).__name__):
-                self.assertEqual(self.code(error, error), code)
+                self.assertEqual(self.code(error, error, error), code)
 
 
 class PhotoRoute(unittest.TestCase):
