@@ -11,6 +11,14 @@ const ERRORS = {
   over_a_month: "Enter work times for one month only.",
   whole_number: "Use a whole number, like 1 or 2.",
   fewer_than_worked: "This is less than the number of public holidays you worked.",
+  needs_break: "Add the break minutes for this day. Enter 0 if you had no break.",
+  photo_bad_file: "We could not open this file. Use a JPG or PNG photo.",
+  photo_too_big: "This photo is too big. Try a smaller one.",
+  photo_not_pay: "This does not look like a timecard or payslip. Try another photo, or type your numbers below.",
+  photo_not_read: "We could not read this photo. Try again in good light, or type your numbers below.",
+  photo_busy: "Too many photos are being read right now. Try again later, or type your numbers below.",
+  no_connection: "Could not reach PayCheck. Check your internet connection and try again.",
+  photo_unavailable: "Photo reading is not working right now. You can still type your numbers below.",
   too_many: "There are too many entries.",
   invalid: "Something here is not right. Please check it.",
 };
@@ -64,6 +72,7 @@ function updateVisibility() {
   $("fill").hidden = hasDays;
   $("clear-shifts").hidden = !hasDays;
   $("holiday-hint").hidden = !hasDays;
+  $("set-break").hidden = !emptyBreaks().length;
 }
 
 function removeButton(row, name) {
@@ -71,7 +80,7 @@ function removeButton(row, name) {
     onclick: () => { row.remove(); updateVisibility(); } }, "Remove");
 }
 
-function addShift({ day = "", start = "", end = "", break_minutes = 0, kind = "normal" } = {}) {
+function addShift({ day = "", start = "", end = "", break_minutes = 0, kind = "normal", unclear = false } = {}) {
   const row = h("li", { className: "shift" });
   const weekday = h("strong");
   const date = h("input", { type: "date", name: "day", value: day });
@@ -84,6 +93,13 @@ function addShift({ day = "", start = "", end = "", break_minutes = 0, kind = "n
   kinds.value = kind;
   date.addEventListener("change", showWeekday);
   showWeekday();
+  if (unclear) {
+    // Goes away once the person has looked at the row and changed or accepted something in it.
+    const note = h("p", { className: "check-me" }, "Hard to read. Please check this day. ",
+      h("button", { type: "button", className: "plain", onclick: () => note.remove() }, "It is correct"));
+    row.append(note);
+    row.addEventListener("change", () => note.remove(), { once: true });
+  }
   row.append(
     h("div", { className: "row-head" }, weekday, removeButton(row, "day")),
     h("div", { className: "grid" },
@@ -172,7 +188,7 @@ function showErrors(errors) {
     if (index !== undefined) {
       const row = $(list).children[index];
       row.querySelector(".error").textContent = text;
-      row.querySelector(list === "shifts" ? "[name=start]" : "[name=amount]").setAttribute("aria-invalid", "true");
+      row.querySelector(list === "shifts" ? `[name=${code === "needs_break" ? "break" : "start"}]` : "[name=amount]").setAttribute("aria-invalid", "true");
     } else if ($(name + "-error")) {
       $(name + "-error").textContent = text;
     } else if ($(name)) {
@@ -189,6 +205,90 @@ function showErrors(errors) {
   const first = form.querySelector("[aria-invalid]");
   if (first) first.focus();
   else [...form.querySelectorAll(".error")].find((el) => el.textContent)?.scrollIntoView({ block: "center" });
+}
+
+/* ---------- photo ---------- */
+
+/** Break boxes left empty on days that have work times. */
+const emptyBreaks = () => [...$("shifts").children]
+  .filter((row) => row.querySelector("[name=start]").value && !row.querySelector("[name=break]").value.trim())
+  .map((row) => row.querySelector("[name=break]"));
+
+function markFromPhoto(input, unclear) {
+  const holder = input.closest(".field");
+  holder.querySelector(".check-me")?.remove();
+  const note = h("p", { className: "check-me" }, unclear ? "Hard to read. Please check." : "From your photo. Please check.");
+  holder.append(note);
+  input.addEventListener("input", () => note.remove(), { once: true });
+}
+
+/** Put what the photo reader found into the form. Anything it did not find is left alone. */
+function fillFromPhoto(reading) {
+  if (reading.pay_type) form.elements.pay_type.value = reading.pay_type;
+  for (const name of ["basic_rate", "days_worked", "allowances", "amount_received", "overtime_hours"]) {
+    if (reading[name] === null) continue;
+    $(name).value = reading[name];
+    markFromPhoto($(name), reading.unclear_fields.includes(name));
+  }
+  if (reading.days.length) {
+    form.elements.overtime_mode.value = "timecard";
+    const found = new Set(reading.days.map((d) => d.day));
+    for (const row of [...$("shifts").children]) { // a new photo replaces the days it shows
+      if (found.has(row.querySelector("[name=day]").value)) row.remove();
+    }
+    for (const d of reading.days) {
+      addShift({ day: d.day ?? "", start: d.start ?? "", end: d.end ?? "", break_minutes: d.break_minutes ?? "",
+        kind: d.kind === "normal" && HOLIDAYS.has(d.day) ? "holiday" : d.kind, unclear: d.unclear });
+    }
+  } else if (reading.overtime_hours !== null && !$("shifts").children.length) {
+    form.elements.overtime_mode.value = "total";
+  }
+  if (reading.deductions.length) {
+    $("deductions").replaceChildren();
+    for (const d of reading.deductions) {
+      addDeduction(d).append(h("p", { className: "check-me" }, reading.unclear_fields.includes("deductions")
+        ? "Hard to read. Please check." : "From your photo. Please check."));
+    }
+  }
+  updateVisibility();
+}
+
+function describe(reading) {
+  const parts = [];
+  if (reading.days.length) parts.push(`${reading.days.length} ${reading.days.length === 1 ? "day" : "days"} of work times`);
+  const amounts = ["basic_rate", "days_worked", "allowances", "amount_received", "overtime_hours"]
+    .filter((name) => reading[name] !== null).length + reading.deductions.length;
+  if (amounts) parts.push(`${amounts} pay ${amounts === 1 ? "detail" : "details"}`);
+  if (!parts.length) return "We could not find any numbers in this photo. Try another one, or type them below.";
+  return `We found ${parts.join(" and ")}. The AI can make mistakes, so check everything below and fill in the rest.`;
+}
+
+async function readPhoto() {
+  const file = $("photo").files[0];
+  if (!file) return;
+  $("photo").value = ""; // so the same photo can be chosen again
+  $("photo-error").textContent = "";
+  $("photo-status").textContent = "Reading your photo. This can take up to a minute.";
+  $("photo").disabled = true;
+  let status = "";
+  try {
+    const data = new FormData();
+    data.append("photo", file);
+    const response = await fetch("/api/photo", { method: "POST", body: data });
+    const body = await response.json();
+    if (body.error) {
+      $("photo-error").textContent = ERRORS[body.error] ?? ERRORS.photo_not_read;
+    } else {
+      clearErrors();
+      fillFromPhoto(body.reading);
+      status = describe(body.reading);
+    }
+  } catch {
+    $("photo-error").textContent = ERRORS.no_connection;
+  } finally {
+    $("photo-status").textContent = status;
+    $("photo").disabled = false;
+  }
 }
 
 /* ---------- confirm and result ---------- */
@@ -220,6 +320,9 @@ function showConfirm(entered, checked) {
   if (entered.final_salary) rows.push(["Last salary from this employer", "Yes"]);
   rows.push(["Money you received", typedMoney(entered.amount_received)]);
   $("summary").replaceChildren(...rows.map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value))));
+  const unclear = entered.overtime_mode === "timecard" ? $("shifts").querySelectorAll(".check-me").length : 0;
+  $("unclear-warning").hidden = !unclear;
+  $("unclear-warning").textContent = `${unclear} ${unclear === 1 ? "day was" : "days were"} hard to read and you have not checked ${unclear === 1 ? "it" : "them"} yet. Go back to check.`;
   $("yes").onclick = () => { showResult(entered, checked); show("result"); };
   show("confirm");
 }
@@ -299,11 +402,17 @@ form.addEventListener("submit", async (e) => {
     if (body.errors) showErrors(body.errors);
     else showConfirm(entered, body);
   } catch {
-    $("form-error").textContent = "Could not check your pay. Check your internet connection and try again.";
+    $("form-error").textContent = ERRORS.no_connection;
     $("form-error").scrollIntoView({ block: "center" });
   } finally {
     button.disabled = false;
   }
+});
+$("photo").addEventListener("change", readPhoto);
+$("break-go").addEventListener("click", () => {
+  if (!$("break-all").value.trim()) return $("break-all").focus();
+  for (const input of emptyBreaks()) input.value = $("break-all").value;
+  updateVisibility();
 });
 $("fill-go").addEventListener("click", fillMonth);
 $("add-shift").addEventListener("click", () => {

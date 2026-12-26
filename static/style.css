@@ -61,3 +61,12 @@ td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;
 .note h2 { margin: 0 0 4px; font-size: 17px; } .note p { margin: 0 0 8px; }
 #findings li, #next li { margin-bottom: 10px; }
 a { color: var(--brand); }
+.upload { display: inline-block; font-weight: 600; padding: 11px 18px; border-radius: 6px; border: 1px solid var(--brand); cursor: pointer; }
+#photo { position: absolute; width: 1px !important; height: 1px; min-height: 0 !important; padding: 0 !important; opacity: 0; }
+.upload:has(+ #photo:focus-visible) { outline: 3px solid var(--brand); outline-offset: 2px; }
+.upload:has(+ #photo:disabled) { opacity: .6; cursor: progress; }
+#photo-status:empty { display: none; }
+.check-me { background: #fff1cc; border-left: 4px solid var(--alert); padding: 6px 10px; margin: 8px 0; font-size: 15px; }
+.check-me button { min-height: 32px; padding: 4px; }
+.inline { display: flex; gap: 12px; }
+.inline button { flex: none; }

@@ -17,6 +17,16 @@
   <p id="form-error" class="error" role="alert"></p>
 
   <fieldset>
+    <legend>Start with a photo</legend>
+    <p>Take a photo of your timecard or payslip and we will fill in what we can. You can also skip this and type.</p>
+    <p class="check-me"><strong>This is a demo. Only use made-up documents, not real ones.</strong> Photos are sent to Google's free Gemini service. Google may use them to improve its products, and people there may see them. We do not keep them. You must be 18 or older.</p>
+    <label class="upload second" for="photo">Choose or take a photo</label>
+    <input type="file" id="photo" accept="image/jpeg,image/png,image/webp">
+    <p id="photo-status" role="status"></p>
+    <p id="photo-error" class="error" role="alert"></p>
+  </fieldset>
+
+  <fieldset>
     <legend>Your job</legend>
     <div class="field"><span class="label" id="l-pay">How is your basic pay set?</span>
       <div class="choices" role="radiogroup" aria-labelledby="l-pay">
@@ -73,6 +83,11 @@
       </div>
       <p class="error" id="shifts-error" role="alert"></p>
       <p class="hint" id="holiday-hint">Public holidays are marked and left empty. If you worked on one, add your times. If you took another day off instead, change it to a normal work day.</p>
+      <div id="set-break" class="note" hidden>
+        <p><label for="break-all">Your timecard does not show breaks. How many minutes was your usual break?</label></p>
+        <div class="inline"><input id="break-all" inputmode="numeric" autocomplete="off">
+          <button type="button" id="break-go" class="second">Use for these days</button></div>
+      </div>
       <ol id="shifts" class="rows"></ol>
       <button type="button" id="add-shift" class="second">Add a day</button>
       <button type="button" id="clear-shifts" class="plain">Clear all days</button>
@@ -108,6 +123,7 @@
 <section id="confirm" hidden>
   <h1 tabindex="-1">Is this correct?</h1>
   <p class="lead">One wrong number changes the answer. Compare these with your own records.</p>
+  <p id="unclear-warning" class="check-me" hidden></p>
   <dl id="summary"></dl>
   <button type="button" id="yes" class="main">Yes, show my result</button>
   <button type="button" class="second wide edit">Change something</button>

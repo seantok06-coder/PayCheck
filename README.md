@@ -1,8 +1,8 @@
 # PayCheck
 
 Helps migrant workers in Singapore work out what they should have been paid.
-They enter their pay and hours, confirm the numbers, and see an estimate with the working.
-Nothing they enter is saved. Needs Python 3.11+.
+They photograph a timecard or payslip (or type their pay and hours), confirm the numbers, and see
+an estimate with the working. We do not save anything they enter. Needs Python 3.11+.
 
 ## Run it
 ```
@@ -12,7 +12,30 @@ py -m venv %USERPROFILE%\.venvs\paycheck
 ```
 Then open http://localhost:5000. Run the tests with `python -m unittest` from the same environment.
 
+### Photo reading
+Photo reading uses Google's Gemini API (`gemini-3.5-flash-lite`, with
+`gemini-4-hydrogen` as a backup when it is busy), which has a free tier. Create a key at
+https://aistudio.google.com/apikey and put it in a file named `.env` in this folder, which Git ignores:
+```
+GEMINI_API_KEY=your-key-here
+```
+Without a key, the rest of the app still works. `PHOTO_DAILY_LIMIT` (default 100) caps how
+many photos each server process reads per day.
+
+**Use made-up documents only.** On the free tier, Google may use photos to improve its products, human
+reviewers may see them, and its terms say not to send personal information. Real workers' documents
+would need the paid tier, where Google says it does not use content this way.
+
+`python samples/check.py` reads the made-up samples with the real AI and counts its mistakes.
+
+## How AI is used
+The AI only copies what is on the paper into the form. It never works out pay. Rows it finds hard to
+read are flagged, missing values are left blank for the person to fill in, and they confirm everything
+before the tested calculator runs. Photos are shrunk and stripped of hidden details such as location,
+then sent to Google.
+
 ## Files
+- `paycheck/photo.py` - reads photos into form values
 - `app.py` - web server
 - `static/` - the entry, confirm and result screens
 - `paycheck/form.py` - checks what was typed and reports every problem at once

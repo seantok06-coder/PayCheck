@@ -69,9 +69,12 @@ def _shifts(rows: list[dict], errors: dict) -> list[Shift]:
         if not start or not end or not row.get("day"):
             errors[field] = "incomplete"
             continue
+        if str(row.get("break_minutes") if row.get("break_minutes") is not None else "").strip() == "":
+            errors[field] = "needs_break"  # guessing no break would overstate the hours
+            continue
         try:
             shift = Shift(date.fromisoformat(row["day"]), time.fromisoformat(start),
-                          time.fromisoformat(end), int(row.get("break_minutes") or 0),
+                          time.fromisoformat(end), int(row["break_minutes"]),
                           DayKind(row.get("kind") or "normal"))
             shift.hours  # raises if the times make no sense
         except (ValueError, TypeError):

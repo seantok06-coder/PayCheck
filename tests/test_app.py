@@ -73,6 +73,7 @@ class Api(unittest.TestCase):
         for shifts, expected in [
             ([], {"shifts": "required"}),
             ([row(7, end="")], {"shifts.0": "incomplete"}),
+            ([row(7, brk="")], {"shifts.0": "needs_break"}),
             ([row(7, end="08:00")], {"shifts.0": "bad_times"}),
             ([row(7), row(7, "16:00", "20:00", 0)], {"shifts.1": "overlaps"}),
             ([{**row(1), "day": "2026-11-01"}, row(7)], {"shifts": "over_a_month"}),

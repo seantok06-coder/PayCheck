@@ -1,0 +1,201 @@
+{
+ "timecard": {
+  "document": "timecard",
+  "days": [
+   {
+    "day": "2026-11-02",
+    "start": "08:00",
+    "end": "19:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-03",
+    "start": "08:00",
+    "end": "21:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-04",
+    "start": "08:00",
+    "end": "21:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-05",
+    "start": "08:00",
+    "end": "17:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-06",
+    "start": "08:00",
+    "end": "21:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-07",
+    "start": "08:00",
+    "end": "21:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-09",
+    "start": "08:00",
+    "end": "19:00",
+    "break_minutes": null,
+    "kind": "holiday"
+   },
+   {
+    "day": "2026-11-10",
+    "start": "08:00",
+    "end": "20:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-11",
+    "start": "08:00",
+    "end": "20:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-12",
+    "start": "08:00",
+    "end": "21:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-13",
+    "start": "08:00",
+    "end": "21:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-14",
+    "start": "08:00",
+    "end": "21:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-16",
+    "start": "08:00",
+    "end": "20:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-17",
+    "start": "08:00",
+    "end": "20:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-18",
+    "start": "08:00",
+    "end": "17:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-19",
+    "start": "08:00",
+    "end": "17:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-20",
+    "start": "08:00",
+    "end": "20:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-21",
+    "start": "08:00",
+    "end": "17:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-23",
+    "start": "08:00",
+    "end": "17:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-24",
+    "start": "08:00",
+    "end": "21:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-25",
+    "start": "08:00",
+    "end": "20:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-26",
+    "start": "08:00",
+    "end": "19:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-27",
+    "start": "08:00",
+    "end": "21:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-28",
+    "start": "08:00",
+    "end": "19:00",
+    "break_minutes": null,
+    "kind": "normal"
+   },
+   {
+    "day": "2026-11-30",
+    "start": "08:00",
+    "end": "20:00",
+    "break_minutes": null,
+    "kind": "normal"
+   }
+  ]
+ },
+ "payslip": {
+  "document": "payslip",
+  "pay_type": "monthly",
+  "basic_rate": "800",
+  "overtime_hours": "60",
+  "allowances": "50",
+  "amount_received": "901.75",
+  "days": [],
+  "deductions": [
+   {
+    "type": "accommodation",
+    "amount": "120"
+   },
+   {
+    "type": "work_pass_costs",
+    "amount": "80"
+   }
+  ]
+ }
+}
